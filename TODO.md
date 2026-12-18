@@ -110,7 +110,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   sign.
 - [x] **1.3 `zabaputil_cl_util_jsch_result`.** `ty_s_error` (instance location, keyword
   location, absolute keyword location, keyword, message), `is_valid( )`, `errors( )`.
-- [ ] **1.4 `zabaputil_cl_util_jsch_regex`.** `translate( pattern )` gives the pattern for the
+- [x] **1.4 `zabaputil_cl_util_jsch_regex`.** `translate( pattern )` gives the pattern for the
   ABAP engine: `\d \D \w \W \s \S` and `.` as the classes ECMA-262 means, inside and outside a
   bracket expression; `$` as the end of the text; `\uXXXX`, `\u{...}`, `\cX`, `\xXX` as the
   character; `\/` and the other identity escapes ECMA-262 allows; a search anywhere in the

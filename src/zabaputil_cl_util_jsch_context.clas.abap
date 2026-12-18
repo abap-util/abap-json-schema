@@ -263,6 +263,13 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
+    "! True if the system is ABAP Cloud - decided once by whether the classic DDIC can be described.
+    "! Never raises.
+    "! @parameter result | abap_true on ABAP Cloud, abap_false on a system with the classic DDIC
+    CLASS-METHODS check_abap_cloud
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
     " the system fields sy_get hands out, in the types SYST gives them
     TYPES:
       BEGIN OF ty_s_sy,
@@ -424,6 +431,20 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
+
+    "! True if the text matches the regular expression.
+    "! Raises zabaputil_cx_util_jsch_error for an invalid pattern, for one
+    "! that is too complex to be matched against the text, and on ABAP
+    "! Cloud when a PCRE expression cannot be created there.
+    "! @parameter val    | the text; it has to match as a whole, not only a part of it
+    "! @parameter regex  | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
+    "! @parameter result | abap_true when the pattern matches the whole text
+    CLASS-METHODS regex_match
+      IMPORTING
+        val           TYPE clike
+        regex         TYPE clike
+      RETURNING
+        VALUE(result) TYPE abap_bool.
 
     "! Bytes from their hexadecimal text (48656C6C6F).
     "! Raises for a text with another character than 0-9, A-F and a-f and
@@ -666,6 +687,15 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
 
   PRIVATE SECTION.
 
+    " PCRE wherever CL_ABAP_REGEX=>CREATE_PCRE exists (7.55 and ABAP
+    " Cloud), POSIX only below - one pattern means the same everywhere
+    CLASS-METHODS regex_create_matcher
+      IMPORTING
+        val           TYPE clike
+        regex         TYPE clike
+      RETURNING
+        VALUE(result) TYPE REF TO object.
+
     TYPES:
       BEGIN OF ty_s_attri_cache,
         absolute_name TYPE string,
@@ -674,6 +704,9 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
       END OF ty_s_attri_cache.
 
     CLASS-DATA mt_attri_cache TYPE HASHED TABLE OF ty_s_attri_cache WITH UNIQUE KEY absolute_name.
+
+    CLASS-DATA gv_check_cloud TYPE abap_bool.
+    CLASS-DATA gv_check_cloud_cached TYPE abap_bool.
 
     " Guards uuid_get_c32 against re-entering itself through the exception it
     " raises (zabaputil_cx_util_jsch_error reads a uuid for its full report).
@@ -1602,6 +1635,24 @@ CLASS zabaputil_cl_util_jsch_context IMPLEMENTATION.
 
   " ========== Email ==========
 
+  METHOD check_abap_cloud.
+
+    IF gv_check_cloud_cached = abap_true.
+      result = gv_check_cloud.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        cl_abap_typedescr=>describe_by_name( `T100` ).
+        gv_check_cloud = abap_false.
+      CATCH cx_root.
+        gv_check_cloud = abap_true.
+    ENDTRY.
+    gv_check_cloud_cached = abap_true.
+    result = gv_check_cloud.
+
+  ENDMETHOD.
+
   METHOD sy_get.
 
     result-datum = sy-datum.
@@ -2386,6 +2437,85 @@ CLASS zabaputil_cl_util_jsch_context IMPLEMENTATION.
     result = replace( val = result sub = `>` with = `&gt;` occ = 0 ).
     result = replace( val = result sub = `"` with = `&quot;` occ = 0 ).
     result = replace( val = result sub = `'` with = `&#39;` occ = 0 ).
+
+  ENDMETHOD.
+
+  METHOD regex_create_matcher.
+
+    DATA lo_regex TYPE REF TO object.
+    DATA lv_class TYPE string.
+    DATA lx_error TYPE REF TO cx_root.
+
+    " PCRE first, by name: CREATE_PCRE exists from 7.55 on and on ABAP
+    " Cloud. On-premise used to take POSIX even where PCRE was there, so a
+    " pattern (\d, lazy quantifiers, lookaheads) behaved differently on the
+    " two targets. An invalid pattern is raised, not retried as POSIX
+    TRY.
+        lv_class = `CL_ABAP_REGEX`.
+        CALL METHOD (lv_class)=>create_pcre
+          EXPORTING
+            pattern = regex
+          RECEIVING
+            regex   = lo_regex.
+
+        CALL METHOD lo_regex->(`CREATE_MATCHER`)
+          EXPORTING
+            text    = val
+          RECEIVING
+            matcher = result.
+        RETURN.
+
+      CATCH cx_sy_dyn_call_illegal_method cx_sy_dyn_call_illegal_class.
+        IF check_abap_cloud( ) = abap_true.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
+            EXPORTING
+              val = `REGEX_PCRE_NOT_AVAILABLE`.
+        ENDIF.
+      CATCH cx_root INTO lx_error.
+        " an invalid pattern (CX_SY_REGEX): this method declares nothing,
+        " so it left as CX_SY_NO_HANDLER - nothing a caller catches
+        RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
+          EXPORTING
+            val      = |Regular expression { regex }: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
+
+    " below 7.55: POSIX
+    TRY.
+        lv_class = `CL_ABAP_MATCHER`.
+        CALL METHOD (lv_class)=>create
+          EXPORTING
+            pattern = regex
+            text    = val
+          RECEIVING
+            matcher = result.
+      CATCH cx_root INTO lx_error.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
+          EXPORTING
+            val      = |Regular expression { regex }: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD regex_match.
+
+    DATA(lo_matcher) = regex_create_matcher( val   = val
+                                             regex = regex ).
+
+    " a valid pattern can still fail while it is matched - too many
+    " backtracking steps, a recursion too deep (CX_SY_REGEX_TOO_COMPLEX):
+    " this method declares nothing, so it left as CX_SY_NO_HANDLER
+    TRY.
+        CALL METHOD lo_matcher->(`MATCH`)
+          RECEIVING
+            success = result.
+      CATCH cx_root INTO DATA(lx_error).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
+          EXPORTING
+            val      = |Regular expression { regex }: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
 
   ENDMETHOD.
 

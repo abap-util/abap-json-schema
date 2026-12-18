@@ -92,8 +92,21 @@ PCRE where it is there and POSIX otherwise. The pattern is therefore translated 
 `\w`, `\s` and `.` become the explicit classes ECMA-262 means (in PCRE `\s` and `.` mean other
 characters), `$` becomes the end of the text, `\uXXXX` and `\u{...}` become the character, a
 pattern is searched for anywhere in the text, not matched as a whole. What has no equivalent is
-reported as an error of the schema, not silently matched differently. The list of what is not
-supported is kept in this file once it is measured (task 1.4).
+reported as an error of the schema, not silently matched differently.
+
+What the translation does not cover - the engine's own reading applies:
+
+- `\D`, `\W` and `\S` **inside** a bracket expression (`[\S-]`): ECMA-262's complement has no
+  form there; `\D` and `\W` mean the same in PCRE, `\S` does not count the Unicode spaces
+  (U+00A0, U+2000 to U+200A, ...) as space.
+- Characters beyond U+FFFF: PCRE counts one, the JavaScript engine under the transpiler two
+  (`^.$` against an emoji) - unless the pattern has a `\p{...}`, which switches the transpiler
+  to Unicode mode.
+- `\p{...}` and `\P{...}`: the property names the engine knows; PCRE knows the short ones
+  (`\p{L}`, `\p{Lu}`), not every long one ECMA-262 allows (`\p{Script=Greek}`).
+- Lookbehind: PCRE takes only a fixed length.
+- Below 7.55 (POSIX): no lookbehind, no lazy quantifiers, no named groups, no `\p{...}`; such a
+  pattern fails the keyword with the engine's message.
 
 **On 7.02** (the branch `702`) and up to 7.54 only POSIX is there: a translated pattern that
 POSIX cannot read - lookbehind, lazy quantifiers, Unicode properties - makes the keyword fail
