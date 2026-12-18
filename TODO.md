@@ -84,7 +84,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   `.github/abap-util.json` and the workflow `sync`. The copies are never edited here.
   *Done when:* the script reproduces the copies, and the sync check fails for a change made
   only here.
-- [ ] **0.4 `LICENSES-THIRD-PARTY.txt`.** The notice and licence of technical-api for the
+- [x] **0.4 `LICENSES-THIRD-PARTY.txt`.** The notice and licence of technical-api for the
   copies, and of abap-einvoice for the build setup taken over.
 - [ ] **0.5 `AGENTS.md` and `CLAUDE.md`.** `AGENTS.md` is the single source of truth: what
   the repository is, the classes, the rules above, build and validation, the decisions taken.

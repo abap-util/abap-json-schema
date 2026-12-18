@@ -1,0 +1,74 @@
+Third-party work in abap-json-schema.
+
+abap-json-schema is licensed under the MIT License (see LICENSE). Where the
+work of others is in this repository - as code it was copied from, as a
+table, as a file - its notice and its licence are given here, in the same
+change that takes it over. What the classes are only checked with in a
+workflow (the JSON Schema Test Suite, checked out at a pinned commit) is no
+part of the repository and is not listed.
+
+Nothing here is loaded at run time: the classes under src/ are all there is.
+
+============================================================================
+technical-api  -  MIT
+https://github.com/abap-util/technical-api
+============================================================================
+
+zabaputil_cl_util_jsch_context and zabaputil_cx_util_jsch_error are copies
+of its context and exception classes (zabaputil_cl_util_util_context,
+zabaputil_cx_util_util_error), the context class trimmed to what the
+JSON Schema classes need - see AGENTS.md. The commit they were taken from is
+in .github/abap-util.json.
+
+MIT License
+
+Copyright (c) 2024 oblomov-dev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+============================================================================
+abap-einvoice  -  MIT
+https://github.com/abap-documents/abap-einvoice
+============================================================================
+
+The build setup (package.json, the abaplint configurations, node/setup/),
+the workflows and .github/scripts/vendor-context.mjs are taken from it,
+under the names of this repository.
+
+MIT License
+
+Copyright (c) 2026 abap-documents
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
