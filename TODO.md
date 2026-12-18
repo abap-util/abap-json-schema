@@ -128,7 +128,9 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   resolved against its parent's base URI. `validate( json )` returns the result;
   `zabaputil_cl_util_jsch_val` holds the evaluation. Boolean schemas `true` and `false`.
   Unknown keywords are ignored.
-  *Done when:* the example of README runs as a unit test.
+  *Done when:* tests validate documents against `true`, `false` and `{}`, find the resources
+  of a schema with embedded `$id`s, and see `create( )` raise for an unknown dialect and for a
+  schema that is no JSON.
 - [ ] **1.7 The assertions.** `type` (one or a list, `integer` on the digits), `enum`,
   `const` (JSON equality: `1` equals `1.0`, member order does not count), `multipleOf`,
   `maximum`, `exclusiveMaximum`, `minimum`, `exclusiveMinimum`, `maxLength` and `minLength`
@@ -140,7 +142,8 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   `propertyNames`, `prefixItems`, `items`, `contains` with `minContains` and `maxContains`,
   `allOf`, `anyOf`, `oneOf`, `not`, `if` / `then` / `else`. The evaluation of a subschema
   returns which properties and items it evaluated, so that phase 3 can add `unevaluated*`.
-  *Done when:* unit tests for each keyword, with nested errors and their locations.
+  *Done when:* unit tests for each keyword, with nested errors and their locations, and the
+  example of README runs as a unit test.
 - [ ] **1.9 `$ref` within one document and `$defs`.** A JSON Pointer fragment (with `~0`,
   `~1` and percent-encoding), a reference to an embedded resource by its `$id`, `$ref` next to
   other keywords, recursion through `$ref` that consumes the document, and a loop that does
