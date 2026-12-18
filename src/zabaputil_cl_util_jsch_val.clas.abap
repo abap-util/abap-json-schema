@@ -103,6 +103,7 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
     DATA mt_resource TYPE ty_t_resource.
     DATA mt_info TYPE ty_t_info.
     DATA mo_inst TYPE REF TO zabaputil_cl_util_jsch_json.
+    CLASS-DATA gv_ascii TYPE string.
 
     "! Walks a schema: records base URI and resource of every schema node,
     "! and the resources by their $id
@@ -137,6 +138,95 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
         node          TYPE i
       RETURNING
         VALUE(result) TYPE string.
+
+    "! The value of a keyword of the schema node; 0 when it is not there
+    METHODS keyword
+      IMPORTING
+        at            TYPE ty_s_at
+        !name         TYPE string
+      RETURNING
+        VALUE(result) TYPE i.
+
+    "! type
+    METHODS kw_type
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! enum and const
+    METHODS kw_enum_const
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! multipleOf, maximum, exclusiveMaximum, minimum, exclusiveMinimum
+    METHODS kw_number
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! maxLength, minLength, pattern
+    METHODS kw_string
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! maxItems, minItems, uniqueItems
+    METHODS kw_array
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! maxProperties, minProperties, required
+    METHODS kw_object
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! A value as one text per JSON value: equal values (1 and 1.0, objects
+    "! with their members in another order) give the same text
+    METHODS canonical
+      IMPORTING
+        doc           TYPE REF TO zabaputil_cl_util_jsch_json
+        id            TYPE i
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The length of a string in Unicode code points
+    CLASS-METHODS code_points
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE i.
+
+    "! A number of the schema, normalised; raises when it is no number
+    METHODS schema_number
+      IMPORTING
+        at            TYPE ty_s_at
+        id            TYPE i
+      RETURNING
+        VALUE(result) TYPE zabaputil_cl_util_jsch_num=>ty_s_num.
+
+    "! A non-negative integer of the schema (maxLength, minItems, ...)
+    METHODS schema_count
+      IMPORTING
+        at            TYPE ty_s_at
+        id            TYPE i
+      RETURNING
+        VALUE(result) TYPE i.
+
+    "! Raises for a keyword whose value the schema gets wrong
+    METHODS fail_schema
+      IMPORTING
+        at      TYPE ty_s_at
+        id      TYPE i
+        message TYPE string.
 
     "! A token of a JSON Pointer: ~ as ~0, / as ~1
     CLASS-METHODS token
@@ -277,6 +367,24 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
         ENDIF.
         RETURN.
       WHEN zabaputil_cl_util_jsch_json=>c_kind-object.
+        kw_type( EXPORTING at   = at
+                 CHANGING  eval = result ).
+        kw_enum_const( EXPORTING at   = at
+                       CHANGING  eval = result ).
+        CASE mo_inst->kind( at-inst ).
+          WHEN zabaputil_cl_util_jsch_json=>c_kind-number.
+            kw_number( EXPORTING at   = at
+                       CHANGING  eval = result ).
+          WHEN zabaputil_cl_util_jsch_json=>c_kind-string.
+            kw_string( EXPORTING at   = at
+                       CHANGING  eval = result ).
+          WHEN zabaputil_cl_util_jsch_json=>c_kind-array.
+            kw_array( EXPORTING at   = at
+                      CHANGING  eval = result ).
+          WHEN zabaputil_cl_util_jsch_json=>c_kind-object.
+            kw_object( EXPORTING at   = at
+                       CHANGING  eval = result ).
+        ENDCASE.
       WHEN OTHERS.
         RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
           EXPORTING
@@ -318,6 +426,428 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA(lv_pointer) = lo_doc->pointer( node ).
     DATA(lv_root) = lo_doc->pointer( <ls_info>-resource ).
     result = <ls_info>-base && `#` && substring( val = lv_pointer off = strlen( lv_root ) ).
+
+  ENDMETHOD.
+
+  METHOD keyword.
+
+    result = mt_doc[ at-doc ]->member( id          = at-node
+                                       member_name = name ).
+
+  ENDMETHOD.
+
+  METHOD fail_schema.
+
+    RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
+      EXPORTING
+        val = |The schema is wrong at { absolute( doc  = at-doc
+                                                  node = id ) }: { message }|.
+
+  ENDMETHOD.
+
+  METHOD schema_number.
+
+    IF mt_doc[ at-doc ]->kind( id ) <> zabaputil_cl_util_jsch_json=>c_kind-number.
+      fail_schema( at      = at
+                   id      = id
+                   message = `a number is expected` ).
+    ENDIF.
+    result = zabaputil_cl_util_jsch_num=>normalize( mt_doc[ at-doc ]->value( id ) ).
+
+  ENDMETHOD.
+
+  METHOD schema_count.
+
+    DATA(ls_num) = schema_number( at = at
+                                  id = id ).
+    IF ls_num-neg = abap_true OR zabaputil_cl_util_jsch_num=>is_integer( ls_num ) = abap_false.
+      fail_schema( at      = at
+                   id      = id
+                   message = `a non-negative integer is expected` ).
+    ENDIF.
+    " beyond 2^31 no string, array or object is that long
+    IF strlen( ls_num-digits ) + ls_num-exp > 9.
+      result = 2147483647.
+      RETURN.
+    ENDIF.
+    result = ls_num-digits.
+    DO ls_num-exp TIMES.
+      result = result * 10.
+    ENDDO.
+
+  ENDMETHOD.
+
+  METHOD code_points.
+
+    IF gv_ascii IS INITIAL.
+      DO 128 TIMES.
+        gv_ascii = gv_ascii && zabaputil_cl_util_jsch_json=>char_by_code_point( sy-index - 1 ).
+      ENDDO.
+    ENDIF.
+    IF val CO gv_ascii.
+      result = strlen( val ).
+    ELSE.
+      " a character beyond U+FFFF is two units of the string, one code point
+      result = lines( zabaputil_cl_util_jsch_context=>c_get_codepoints( val ) ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD canonical.
+
+    DATA lt_member TYPE string_table.
+
+    CASE doc->kind( id ).
+      WHEN zabaputil_cl_util_jsch_json=>c_kind-object.
+        LOOP AT doc->children( id ) INTO DATA(lv_child).
+          INSERT zabaputil_cl_util_jsch_json=>escape( doc->mt_node[ lv_child ]-member_name ) && `:`
+                 && canonical( doc = doc
+                               id  = lv_child ) INTO TABLE lt_member.
+        ENDLOOP.
+        SORT lt_member.
+        result = `{` && concat_lines_of( table = lt_member sep = `,` ) && `}`.
+      WHEN zabaputil_cl_util_jsch_json=>c_kind-array.
+        LOOP AT doc->children( id ) INTO lv_child.
+          INSERT canonical( doc = doc
+                            id  = lv_child ) INTO TABLE lt_member.
+        ENDLOOP.
+        result = `[` && concat_lines_of( table = lt_member sep = `,` ) && `]`.
+      WHEN zabaputil_cl_util_jsch_json=>c_kind-number.
+        result = zabaputil_cl_util_jsch_num=>canonical( zabaputil_cl_util_jsch_num=>normalize( doc->value( id ) ) ).
+      WHEN OTHERS.
+        result = doc->serialize( id ).
+    ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD kw_type.
+
+    DATA lt_type TYPE string_table.
+    DATA lv_ok TYPE abap_bool.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(lv_type) = keyword( at   = at
+                             name = `type` ).
+    IF lv_type = 0.
+      RETURN.
+    ENDIF.
+
+    CASE lo_doc->kind( lv_type ).
+      WHEN zabaputil_cl_util_jsch_json=>c_kind-string.
+        INSERT lo_doc->value( lv_type ) INTO TABLE lt_type.
+      WHEN zabaputil_cl_util_jsch_json=>c_kind-array.
+        LOOP AT lo_doc->children( lv_type ) INTO DATA(lv_item).
+          INSERT lo_doc->value( lv_item ) INTO TABLE lt_type.
+        ENDLOOP.
+      WHEN OTHERS.
+        fail_schema( at      = at
+                     id      = lv_type
+                     message = `type is a string or an array of strings` ).
+    ENDCASE.
+
+    DATA(lv_kind) = mo_inst->kind( at-inst ).
+    LOOP AT lt_type INTO DATA(lv_name).
+      IF lv_name = lv_kind.
+        lv_ok = abap_true.
+      ELSEIF lv_name = `integer` AND lv_kind = zabaputil_cl_util_jsch_json=>c_kind-number.
+        " an integer is a number without a fraction - 1.0 is one
+        lv_ok = zabaputil_cl_util_jsch_num=>is_integer( zabaputil_cl_util_jsch_num=>normalize( mo_inst->value( at-inst ) ) ).
+      ENDIF.
+      IF lv_ok = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+
+    add_error( EXPORTING at      = at
+                         keyword = `type`
+                         message = |{ lv_kind } is not of type { concat_lines_of( table = lt_type sep = ` or ` ) }|
+               CHANGING  eval    = eval ).
+
+  ENDMETHOD.
+
+  METHOD kw_enum_const.
+
+    DATA lv_value TYPE string.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(lv_const) = keyword( at   = at
+                              name = `const` ).
+    DATA(lv_enum) = keyword( at   = at
+                             name = `enum` ).
+    IF lv_const = 0 AND lv_enum = 0.
+      RETURN.
+    ENDIF.
+    lv_value = canonical( doc = mo_inst
+                          id  = at-inst ).
+
+    IF lv_const <> 0 AND lv_value <> canonical( doc = lo_doc
+                                                id  = lv_const ).
+      add_error( EXPORTING at      = at
+                           keyword = `const`
+                           message = |{ mo_inst->serialize( at-inst ) } is not { lo_doc->serialize( lv_const ) }|
+                 CHANGING  eval    = eval ).
+    ENDIF.
+
+    IF lv_enum <> 0.
+      IF lo_doc->kind( lv_enum ) <> zabaputil_cl_util_jsch_json=>c_kind-array.
+        fail_schema( at      = at
+                     id      = lv_enum
+                     message = `enum is an array` ).
+      ENDIF.
+      LOOP AT lo_doc->children( lv_enum ) INTO DATA(lv_item).
+        IF lv_value = canonical( doc = lo_doc
+                                 id  = lv_item ).
+          RETURN.
+        ENDIF.
+      ENDLOOP.
+      add_error( EXPORTING at      = at
+                           keyword = `enum`
+                           message = |{ mo_inst->serialize( at-inst ) } is not one of { lo_doc->serialize( lv_enum ) }|
+                 CHANGING  eval    = eval ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD kw_number.
+
+    DATA lv_id TYPE i.
+    DATA lv_cmp TYPE i.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(ls_value) = zabaputil_cl_util_jsch_num=>normalize( mo_inst->value( at-inst ) ).
+    DATA(lv_text) = mo_inst->value( at-inst ).
+
+    lv_id = keyword( at   = at
+                     name = `multipleOf` ).
+    IF lv_id <> 0.
+      DATA(ls_divisor) = schema_number( at = at
+                                        id = lv_id ).
+      IF ls_divisor-neg = abap_true OR ls_divisor-digits IS INITIAL.
+        fail_schema( at      = at
+                     id      = lv_id
+                     message = `multipleOf is greater than 0` ).
+      ENDIF.
+      IF zabaputil_cl_util_jsch_num=>is_multiple( val     = ls_value
+                                                  divisor = ls_divisor ) = abap_false.
+        add_error( EXPORTING at      = at
+                             keyword = `multipleOf`
+                             message = |{ lv_text } is not a multiple of { lo_doc->value( lv_id ) }|
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `maximum` ).
+    IF lv_id <> 0.
+      lv_cmp = zabaputil_cl_util_jsch_num=>compare( a = ls_value
+                                                    b = schema_number( at = at
+                                                                       id = lv_id ) ).
+      IF lv_cmp > 0.
+        add_error( EXPORTING at      = at
+                             keyword = `maximum`
+                             message = |{ lv_text } is greater than { lo_doc->value( lv_id ) }|
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `exclusiveMaximum` ).
+    IF lv_id <> 0.
+      lv_cmp = zabaputil_cl_util_jsch_num=>compare( a = ls_value
+                                                    b = schema_number( at = at
+                                                                       id = lv_id ) ).
+      IF lv_cmp >= 0.
+        add_error( EXPORTING at      = at
+                             keyword = `exclusiveMaximum`
+                             message = |{ lv_text } is not less than { lo_doc->value( lv_id ) }|
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `minimum` ).
+    IF lv_id <> 0.
+      lv_cmp = zabaputil_cl_util_jsch_num=>compare( a = ls_value
+                                                    b = schema_number( at = at
+                                                                       id = lv_id ) ).
+      IF lv_cmp < 0.
+        add_error( EXPORTING at      = at
+                             keyword = `minimum`
+                             message = |{ lv_text } is less than { lo_doc->value( lv_id ) }|
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `exclusiveMinimum` ).
+    IF lv_id <> 0.
+      lv_cmp = zabaputil_cl_util_jsch_num=>compare( a = ls_value
+                                                    b = schema_number( at = at
+                                                                       id = lv_id ) ).
+      IF lv_cmp <= 0.
+        add_error( EXPORTING at      = at
+                             keyword = `exclusiveMinimum`
+                             message = |{ lv_text } is not greater than { lo_doc->value( lv_id ) }|
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD kw_string.
+
+    DATA lv_id TYPE i.
+    DATA lv_found TYPE abap_bool.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(lv_value) = mo_inst->value( at-inst ).
+
+    lv_id = keyword( at   = at
+                     name = `maxLength` ).
+    IF lv_id <> 0.
+      DATA(lv_length) = code_points( lv_value ).
+      IF lv_length > schema_count( at = at
+                                   id = lv_id ).
+        add_error( EXPORTING at      = at
+                             keyword = `maxLength`
+                             message = |the string has { lv_length } characters, more than { lo_doc->value( lv_id ) }|
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `minLength` ).
+    IF lv_id <> 0.
+      lv_length = code_points( lv_value ).
+      IF lv_length < schema_count( at = at
+                                   id = lv_id ).
+        add_error( EXPORTING at      = at
+                             keyword = `minLength`
+                             message = |the string has { lv_length } characters, fewer than { lo_doc->value( lv_id ) }|
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `pattern` ).
+    IF lv_id <> 0.
+      IF lo_doc->kind( lv_id ) <> zabaputil_cl_util_jsch_json=>c_kind-string.
+        fail_schema( at      = at
+                     id      = lv_id
+                     message = `pattern is a string` ).
+      ENDIF.
+      " a pattern the engine cannot read fails the keyword - the document
+      " is not reported valid for a check that did not run
+      TRY.
+          lv_found = zabaputil_cl_util_jsch_regex=>search( pattern = lo_doc->value( lv_id )
+                                                           text    = lv_value ).
+          IF lv_found = abap_false.
+            add_error( EXPORTING at      = at
+                                 keyword = `pattern`
+                                 message = |does not match the pattern { lo_doc->value( lv_id ) }|
+                       CHANGING  eval    = eval ).
+          ENDIF.
+        CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+          add_error( EXPORTING at      = at
+                               keyword = `pattern`
+                               message = |the pattern cannot be evaluated: { lx_error->get_text( ) }|
+                     CHANGING  eval    = eval ).
+      ENDTRY.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD kw_array.
+
+    DATA lv_id TYPE i.
+    DATA lt_seen TYPE ty_t_name.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(lt_item) = mo_inst->children( at-inst ).
+
+    lv_id = keyword( at   = at
+                     name = `maxItems` ).
+    IF lv_id <> 0 AND lines( lt_item ) > schema_count( at = at
+                                                       id = lv_id ).
+      add_error( EXPORTING at      = at
+                           keyword = `maxItems`
+                           message = |the array has { lines( lt_item ) } items, more than { lo_doc->value( lv_id ) }|
+                 CHANGING  eval    = eval ).
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `minItems` ).
+    IF lv_id <> 0 AND lines( lt_item ) < schema_count( at = at
+                                                       id = lv_id ).
+      add_error( EXPORTING at      = at
+                           keyword = `minItems`
+                           message = |the array has { lines( lt_item ) } items, fewer than { lo_doc->value( lv_id ) }|
+                 CHANGING  eval    = eval ).
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `uniqueItems` ).
+    IF lv_id <> 0 AND lo_doc->value( lv_id ) = `true`.
+      LOOP AT lt_item INTO DATA(lv_item).
+        INSERT canonical( doc = mo_inst
+                          id  = lv_item ) INTO TABLE lt_seen.
+        IF sy-subrc <> 0.
+          add_error( EXPORTING at      = at
+                               keyword = `uniqueItems`
+                               message = |the item { mo_inst->serialize( lv_item ) } occurs more than once|
+                     CHANGING  eval    = eval ).
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD kw_object.
+
+    DATA lv_id TYPE i.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(lv_count) = lines( mo_inst->children( at-inst ) ).
+
+    lv_id = keyword( at   = at
+                     name = `maxProperties` ).
+    IF lv_id <> 0 AND lv_count > schema_count( at = at
+                                               id = lv_id ).
+      add_error( EXPORTING at      = at
+                           keyword = `maxProperties`
+                           message = |the object has { lv_count } properties, more than { lo_doc->value( lv_id ) }|
+                 CHANGING  eval    = eval ).
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `minProperties` ).
+    IF lv_id <> 0 AND lv_count < schema_count( at = at
+                                               id = lv_id ).
+      add_error( EXPORTING at      = at
+                           keyword = `minProperties`
+                           message = |the object has { lv_count } properties, fewer than { lo_doc->value( lv_id ) }|
+                 CHANGING  eval    = eval ).
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `required` ).
+    IF lv_id <> 0.
+      IF lo_doc->kind( lv_id ) <> zabaputil_cl_util_jsch_json=>c_kind-array.
+        fail_schema( at      = at
+                     id      = lv_id
+                     message = `required is an array of strings` ).
+      ENDIF.
+      LOOP AT lo_doc->children( lv_id ) INTO DATA(lv_name).
+        IF mo_inst->member( id          = at-inst
+                            member_name = lo_doc->value( lv_name ) ) = 0.
+          add_error( EXPORTING at      = at
+                               keyword = `required`
+                               message = |the required property { zabaputil_cl_util_jsch_json=>escape( lo_doc->value( lv_name ) ) } is missing|
+                     CHANGING  eval    = eval ).
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
 
   ENDMETHOD.
 

@@ -131,7 +131,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   *Done when:* tests validate documents against `true`, `false` and `{}`, find the resources
   of a schema with embedded `$id`s, and see `create( )` raise for an unknown dialect and for a
   schema that is no JSON.
-- [ ] **1.7 The assertions.** `type` (one or a list, `integer` on the digits), `enum`,
+- [x] **1.7 The assertions.** `type` (one or a list, `integer` on the digits), `enum`,
   `const` (JSON equality: `1` equals `1.0`, member order does not count), `multipleOf`,
   `maximum`, `exclusiveMaximum`, `minimum`, `exclusiveMinimum`, `maxLength` and `minLength`
   (in code points), `pattern`, `maxItems`, `minItems`, `uniqueItems`, `maxProperties`,
