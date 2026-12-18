@@ -153,7 +153,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
 
 ## 2 - The test suite in a workflow
 
-- [ ] **2.1 `.github/scripts/suite-run.mjs`.** Runs the JSON Schema Test Suite (directory
+- [x] **2.1 `.github/scripts/suite-run.mjs`.** Runs the JSON Schema Test Suite (directory
   given) through the transpiled classes for one dialect: every file of `validation/tests/`
   and of `validation/tests/optional/`, the test cases selected by their `compatibility` as the
   suite's README describes it. A test case whose tags ask for a behaviour the library does not

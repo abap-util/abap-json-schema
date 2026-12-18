@@ -70,6 +70,9 @@ is the measure. It is checked out at the commit pinned in `.github/jsch-suite.js
 workflow and run through the transpiled classes; **its files are never committed**. Small own
 cases are written into the unit tests.
 
+- Locally: check the suite out at the pinned commit, then
+  `npm run auto_transpile && npm run suite -- <suite checkout> 2020` - the report goes to
+  `node/suite/` (ignored by git).
 - A test case is selected for a dialect by its `compatibility`, as the suite's
   `validation/README.md` describes it.
 - A skip needs a reason, written next to it in `.github/jsch-suite.json`.

@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/json-schema-org/JSON-Schema-Test-Suite",
+  "commit": "b529d5fbf5e200f4723c3a7f895ca1e8aeb07572",
+  "dialects": {
+    "2020": {
+      "uri": "https://json-schema.org/draft/2020-12/schema",
+      "version": 2020,
+      "recorded": {
+        "mandatory": 0
+      }
+    }
+  },
+  "tags": {
+    "format-assertion": "format as an assertion comes with phase 5 (TODO.md 5.2); until then format is an annotation only"
+  },
+  "externalSchemas": "the test case registers other schemas; register( ) comes with TODO.md 3.5"
+}

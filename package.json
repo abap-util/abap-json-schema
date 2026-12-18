@@ -20,7 +20,8 @@
     "lint": "abaplint ./abaplint.jsonc",
     "lint:cloud": "abaplint .github/abaplint/abap_cloud.jsonc",
     "check": "npm run lint && npm run lint:cloud && npm run rename",
-    "test": "npm run check && npm run auto_transpile && npm run unit"
+    "test": "npm run check && npm run auto_transpile && npm run unit",
+    "suite": "node .github/scripts/suite-run.mjs"
   },
   "devDependencies": {
     "@abaplint/cli": "^2.120.125",
