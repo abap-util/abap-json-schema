@@ -122,7 +122,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   section 5 (merge, remove dot segments), `split( uri )` into the URI without fragment and the
   fragment; `urn:` and `tag:` URIs kept as they are.
   *Done when:* tests cover the examples of RFC 3986 section 5.4.1 and a `urn:uuid:` base.
-- [ ] **1.6 The compiled schema and the facade.** `zabaputil_cl_util_jsch=>create( schema
+- [x] **1.6 The compiled schema and the facade.** `zabaputil_cl_util_jsch=>create( schema
   dialect )` reads the schema, takes the dialect from `$schema` (else from `dialect`, by
   default 2020-12; an unknown dialect raises), and indexes every schema resource by its `$id`
   resolved against its parent's base URI. `validate( json )` returns the result;

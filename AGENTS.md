@@ -155,6 +155,9 @@ Choices TODO.md left open, and what was taken.
   beyond them.
 - **No `class_constructor`** in the classes here: the transpiler runs it when the module is
   loaded, before the context class is - what a class needs once is set up on first use.
+- **Long string literals** are built one `&&` per statement (`lv = lv && ...`): the downport
+  writes all operands of one expression on one line, and 7.02 cuts a line beyond 255
+  characters (`line_length` in the 7.02 lint finds it).
 - **Regular expressions**: an ECMA-262 pattern is translated into one the engine of the
   context class (`regex_match( )`: PCRE where there, else POSIX) reads the same way - see
   README. A pattern the engine rejects is an error of the schema, never a silent pass.
