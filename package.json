@@ -1,0 +1,32 @@
+{
+  "name": "abap-json-schema",
+  "version": "1.0.0",
+  "description": "Validate JSON against JSON Schema purely in ABAP - checked against the official test suite",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abap-util/abap-json-schema.git"
+  },
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/abap-util/abap-json-schema/issues"
+  },
+  "homepage": "https://github.com/abap-util/abap-json-schema",
+  "scripts": {
+    "cleanup": "rm -rf .github/abaplint/output",
+    "downport": "abaplint --fix .github/abaplint/abap_702.jsonc",
+    "auto_transpile": "rm -rf node/output node/downport && cp -r src node/downport && abap_transpile ./node/setup/abap_transpile.json",
+    "unit": "node node/output/index.mjs",
+    "rename": "abaplint .github/abaplint/rename.jsonc --rename",
+    "lint": "abaplint ./abaplint.jsonc",
+    "lint:cloud": "abaplint .github/abaplint/abap_cloud.jsonc",
+    "check": "npm run lint && npm run lint:cloud && npm run rename",
+    "test": "npm run check && npm run auto_transpile && npm run unit"
+  },
+  "devDependencies": {
+    "@abaplint/cli": "^2.120.125",
+    "@abaplint/database-sqlite": "^2.14.12",
+    "@abaplint/runtime": "^2.14.15",
+    "@abaplint/transpiler-cli": "^2.14.15"
+  },
+  "private": true
+}

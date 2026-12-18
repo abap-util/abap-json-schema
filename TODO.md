@@ -67,7 +67,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
 
 ## 0 - The repository
 
-- [ ] **0.1 Build setup.** As abap-documents/abap-einvoice has it: `package.json` with its
+- [x] **0.1 Build setup.** As abap-documents/abap-einvoice has it: `package.json` with its
   scripts (`lint`, `lint:cloud`, `rename`, `auto_transpile`, `unit`, `test`, `downport`),
   `abaplint.jsonc`, `.github/abaplint/` (ABAP Cloud, 7.02, rename), `node/setup/`,
   `.abapgit.xml`, `.gitignore`.

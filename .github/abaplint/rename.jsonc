@@ -1,0 +1,56 @@
+{
+    // Namespace rename - the same prefix swap every consumer makes when it
+    // vendors a class: zabaputil_<type>_util_ becomes <prefix>_<type>_
+    // (zabaputil_cl_util_util_context -> znamespace_cl_util_context; a
+    // consumer puts its own segment behind the type, z2ui5_cl_ui5_util_context).
+    // The placeholder "znamespace_" is the longest prefix allowed (a customer
+    // name of 10 characters, or a registered namespace of 10 with both
+    // slashes); the build_rename workflow replaces it with the chosen one.
+    // Every catalog name has at most 30 characters, so a renamed one has at
+    // most 30 - 18 + 14 = 26. The table keeps its whole name behind the prefix.
+    "global": {
+      "files": "/../../src/**/*.*"
+    },
+    "dependencies": [
+      {
+        "url": "https://github.com/abapedia/steampunk-2305-api-intersect-702",
+        "files": "/src/**/*.*"
+      }
+    ],
+    "rename": {
+      "output": "output",
+      "patterns": [
+        {
+          "type": "CLAS|INTF",
+          "oldName": "^zabaputil_(cl|if|cx)_util_(.*)$",
+          "newName": "znamespace_$1_$2"
+        },
+        {
+          "type": "TABL",
+          "oldName": "^zabaputil_(.*)$",
+          "newName": "znamespace_$1"
+        }
+      ]
+    },
+    "syntax": {
+      "version": "v750",
+      "errorNamespace": "."
+    },
+    "rules": {
+      "allowed_object_types": {
+        "allowed": ["CLAS", "DEVC", "INTF", "TABL"]
+      },
+      "allowed_object_naming": true,
+      "begin_end_names": true,
+      "check_ddic": true,
+      "check_include": true,
+      "check_syntax": true,
+      "global_class": true,
+      "implement_methods": true,
+      "method_implemented_twice": true,
+      "parser_error": true,
+      "superclass_final": true,
+      "unknown_types": true,
+      "xml_consistency": true
+    }
+  }
