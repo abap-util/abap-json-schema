@@ -92,7 +92,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
 
 ## 1 - The core of 2020-12
 
-- [ ] **1.1 `zabaputil_cl_util_jsch_json=>parse( json )`** returns the document: a table of
+- [x] **1.1 `zabaputil_cl_util_jsch_json=>parse( json )`** returns the document: a table of
   nodes, each with its JSON kind (object, array, string, number, boolean, null), its parent,
   its member name or array index, its string value, and for a number the text as written.
   The members of an object can be looked up by name. RFC 8259: whitespace, all escapes,
