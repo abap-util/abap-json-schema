@@ -168,7 +168,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   number of passed mandatory tests falls below the number recorded in `.github/jsch-suite.json`
   - raise it with every change that improves it.
   *Done when:* the workflow is green on the pull request.
-- [ ] **2.3 The numbers in README**, with the commit of the suite, mandatory and optional
+- [x] **2.3 The numbers in README**, with the commit of the suite, mandatory and optional
   apart, and what fails and why.
 
 ## 3 - The rest of 2020-12

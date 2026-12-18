@@ -2,8 +2,10 @@
 
 Validate JSON against JSON Schema purely in ABAP – checked against the official test suite.
 
-> **Status: plan.** Nothing is built yet. This file says what the project is going to be;
-> [TODO.md](TODO.md) is the list of tasks it is built by, in their order.
+> **Status: in progress.** Built: the JSON reader, exact numbers, the pattern translation, the
+> core keywords of 2020-12 and `$ref` within one document (phases 0 to 2 of
+> [TODO.md](TODO.md)). The rest of this file is the plan; TODO.md is the list of tasks it is
+> built by, in their order. **2020-12 is not fully supported yet** - see the numbers below.
 
 ## What it is for
 
@@ -143,9 +145,41 @@ system activates it.
 
 ## The test suite - the numbers
 
-Not measured yet. The numbers will be written here with the commit of the suite they were
-measured at, separately for the mandatory and the optional tests. A draft is called supported
-only when every mandatory test of it passes.
+Measured with the JSON Schema Test Suite at commit
+[`b529d5f`](https://github.com/json-schema-org/JSON-Schema-Test-Suite/tree/b529d5fbf5e200f4723c3a7f895ca1e8aeb07572)
+(2026-12-16), through the transpiled classes. A draft is called supported only when every
+mandatory test of it passes - **2020-12 is not, yet**.
+
+| 2020-12 | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| Mandatory (`validation/tests/`) | 1181 | 128 | 863 |
+| Optional (`validation/tests/optional/`) | 157 | 22 | 32 |
+
+What fails, by file - each one a keyword of phase 3, not built yet:
+
+| File | Failed | Why |
+| --- | ---: | --- |
+| unevaluatedProperties.json | 48 | `unevaluatedProperties` (3.2) |
+| unevaluatedItems.json | 27 | `unevaluatedItems` (3.2) |
+| dynamicRef.json | 18 | `$dynamicRef`, `$dynamicAnchor` (3.4) |
+| anchor.json | 12 | `$anchor` (3.3) |
+| dependentSchemas.json | 10 | `dependentSchemas` (3.1) |
+| dependentRequired.json | 9 | `dependentRequired` (3.1) |
+| id.json | 2 | a `$ref` to an `$anchor` (3.3) |
+| not.json, ref.json | 1 each | `unevaluatedProperties` next to `not` and `$ref` (3.2) |
+| optional: dependencies-compatibility.json | 14 | `dependentRequired`, `dependentSchemas` (3.1) |
+| optional: non-schemas.json | 4 | `$anchor` (3.3) |
+| optional: non-bmp-regex.json | 3 | a character beyond U+FFFF counts two under the transpiler's JavaScript engine - see "Regular expressions" |
+| optional: dynamicRef.json | 1 | `$dynamicRef` (3.4) |
+
+Skipped, with the reason: the test cases tagged `format-assertion` (810 mandatory, 26
+optional - `format` is an annotation only until phase 5) and the test cases that register
+other schemas through `externalSchemas` (53 mandatory, 6 optional - `register( )` comes with
+3.5). The workflow `test_suite` writes the full report - every failure and every skip - into
+its job summary on every pull request.
+
+What runs under the transpiler proves the code there: the regular expressions run on the
+JavaScript engine, not on PCRE (see above).
 
 ## The work of others
 
