@@ -138,7 +138,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   `minProperties`, `required`.
   *Done when:* every keyword has a unit test with a valid and an invalid document, with the
   error's locations.
-- [ ] **1.8 The applicators.** `properties`, `patternProperties`, `additionalProperties`,
+- [x] **1.8 The applicators.** `properties`, `patternProperties`, `additionalProperties`,
   `propertyNames`, `prefixItems`, `items`, `contains` with `minContains` and `maxContains`,
   `allOf`, `anyOf`, `oneOf`, `not`, `if` / `then` / `else`. The evaluation of a subschema
   returns which properties and items it evaluated, so that phase 3 can add `unevaluated*`.

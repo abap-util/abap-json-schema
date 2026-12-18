@@ -139,6 +139,64 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! A subschema applied to a value: the errors join the outcome, which is
+    "! invalid when the subschema failed
+    METHODS apply
+      IMPORTING
+        at   TYPE ty_s_at
+        node TYPE i
+        inst TYPE i
+        path TYPE string
+      EXPORTING
+        sub  TYPE ty_s_eval
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! The annotations of a subschema that passed join the outcome
+    CLASS-METHODS merge
+      IMPORTING
+        !from TYPE ty_s_eval
+      CHANGING
+        eval  TYPE ty_s_eval.
+
+    "! Whether a pattern of patternProperties matches a name; a pattern the
+    "! engine cannot read raises as an error of the schema
+    METHODS name_matches
+      IMPORTING
+        at            TYPE ty_s_at
+        pattern       TYPE i
+        !name         TYPE string
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    "! properties, patternProperties, additionalProperties, propertyNames
+    METHODS kw_properties
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! prefixItems, items, contains, minContains, maxContains
+    METHODS kw_items
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! allOf, anyOf, oneOf, not
+    METHODS kw_logic
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! if, then, else
+    METHODS kw_conditional
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
     "! The value of a keyword of the schema node; 0 when it is not there
     METHODS keyword
       IMPORTING
@@ -381,10 +439,18 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
           WHEN zabaputil_cl_util_jsch_json=>c_kind-array.
             kw_array( EXPORTING at   = at
                       CHANGING  eval = result ).
+            kw_items( EXPORTING at   = at
+                      CHANGING  eval = result ).
           WHEN zabaputil_cl_util_jsch_json=>c_kind-object.
             kw_object( EXPORTING at   = at
                        CHANGING  eval = result ).
+            kw_properties( EXPORTING at   = at
+                           CHANGING  eval = result ).
         ENDCASE.
+        kw_logic( EXPORTING at   = at
+                  CHANGING  eval = result ).
+        kw_conditional( EXPORTING at   = at
+                        CHANGING  eval = result ).
       WHEN OTHERS.
         RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
           EXPORTING
@@ -426,6 +492,367 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA(lv_pointer) = lo_doc->pointer( node ).
     DATA(lv_root) = lo_doc->pointer( <ls_info>-resource ).
     result = <ls_info>-base && `#` && substring( val = lv_pointer off = strlen( lv_root ) ).
+
+  ENDMETHOD.
+
+  METHOD apply.
+
+    sub = eval( VALUE #( doc  = at-doc
+                         node = node
+                         inst = inst
+                         path = path ) ).
+    IF sub-valid = abap_false.
+      eval-valid = abap_false.
+      INSERT LINES OF sub-t_error INTO TABLE eval-t_error.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD merge.
+
+    INSERT LINES OF from-t_prop INTO TABLE eval-t_prop.
+    INSERT LINES OF from-t_item INTO TABLE eval-t_item.
+    IF from-all_items = abap_true.
+      eval-all_items = abap_true.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD name_matches.
+
+    DATA(lv_pattern) = mt_doc[ at-doc ]->mt_node[ pattern ]-member_name.
+    TRY.
+        result = zabaputil_cl_util_jsch_regex=>search( pattern = lv_pattern
+                                                       text    = name ).
+      CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+        fail_schema( at      = at
+                     id      = pattern
+                     message = |the pattern cannot be evaluated: { lx_error->get_text( ) }| ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD kw_properties.
+
+    DATA lv_matched TYPE abap_bool.
+    DATA lv_sub TYPE i.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(lv_properties) = keyword( at   = at
+                                   name = `properties` ).
+    DATA(lv_patterns) = keyword( at   = at
+                                 name = `patternProperties` ).
+    DATA(lv_additional) = keyword( at   = at
+                                   name = `additionalProperties` ).
+    DATA(lv_names) = keyword( at   = at
+                              name = `propertyNames` ).
+    IF lv_properties = 0 AND lv_patterns = 0 AND lv_additional = 0 AND lv_names = 0.
+      RETURN.
+    ENDIF.
+
+    LOOP AT mo_inst->children( at-inst ) INTO DATA(lv_member).
+      DATA(lv_name) = mo_inst->mt_node[ lv_member ]-member_name.
+      lv_matched = abap_false.
+
+      IF lv_properties <> 0.
+        lv_sub = lo_doc->member( id          = lv_properties
+                                 member_name = lv_name ).
+        IF lv_sub <> 0.
+          lv_matched = abap_true.
+          INSERT lv_name INTO TABLE eval-t_prop.
+          apply( EXPORTING at   = at
+                           node = lv_sub
+                           inst = lv_member
+                           path = |{ at-path }/properties/{ token( lv_name ) }|
+                 CHANGING  eval = eval ).
+        ENDIF.
+      ENDIF.
+
+      IF lv_patterns <> 0.
+        LOOP AT lo_doc->children( lv_patterns ) INTO DATA(lv_pattern).
+          IF name_matches( at      = at
+                           pattern = lv_pattern
+                           name    = lv_name ) = abap_true.
+            lv_matched = abap_true.
+            INSERT lv_name INTO TABLE eval-t_prop.
+            apply( EXPORTING at   = at
+                             node = lv_pattern
+                             inst = lv_member
+                             path = |{ at-path }/patternProperties/{ token( lo_doc->mt_node[ lv_pattern ]-member_name ) }|
+                   CHANGING  eval = eval ).
+          ENDIF.
+        ENDLOOP.
+      ENDIF.
+
+      IF lv_additional <> 0 AND lv_matched = abap_false.
+        INSERT lv_name INTO TABLE eval-t_prop.
+        apply( EXPORTING at   = at
+                         node = lv_additional
+                         inst = lv_member
+                         path = |{ at-path }/additionalProperties|
+               CHANGING  eval = eval ).
+      ENDIF.
+
+      IF lv_names <> 0.
+        " the name as a string of its own: a document of one value, the
+        " errors placed at the member
+        DATA(lo_keep) = mo_inst.
+        mo_inst = zabaputil_cl_util_jsch_json=>parse( zabaputil_cl_util_jsch_json=>escape( lv_name ) ).
+        DATA(ls_name) = eval( VALUE #( doc  = at-doc
+                                       node = lv_names
+                                       inst = 1
+                                       path = |{ at-path }/propertyNames| ) ).
+        mo_inst = lo_keep.
+        IF ls_name-valid = abap_false.
+          eval-valid = abap_false.
+          LOOP AT ls_name-t_error INTO DATA(ls_error).
+            ls_error-instance_location = mo_inst->pointer( lv_member ).
+            ls_error-message = |property name { zabaputil_cl_util_jsch_json=>escape( lv_name ) }: { ls_error-message }|.
+            INSERT ls_error INTO TABLE eval-t_error.
+          ENDLOOP.
+        ENDIF.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD kw_items.
+
+    DATA lv_position TYPE i.
+    DATA lv_count TYPE i.
+    DATA lv_min TYPE i VALUE 1.
+    DATA lv_max TYPE i VALUE -1.
+    DATA ls_item TYPE ty_s_eval.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(lt_item) = mo_inst->children( at-inst ).
+    DATA(lv_prefix) = keyword( at   = at
+                               name = `prefixItems` ).
+    DATA(lv_items) = keyword( at   = at
+                              name = `items` ).
+    DATA(lv_contains) = keyword( at   = at
+                                 name = `contains` ).
+
+    DATA(lt_prefix) = lo_doc->children( lv_prefix ).
+    LOOP AT lt_item INTO DATA(lv_item).
+      lv_position = sy-tabix - 1.
+      IF lv_position < lines( lt_prefix ).
+        INSERT lv_position INTO TABLE eval-t_item.
+        apply( EXPORTING at   = at
+                         node = lt_prefix[ lv_position + 1 ]
+                         inst = lv_item
+                         path = |{ at-path }/prefixItems/{ lv_position }|
+               CHANGING  eval = eval ).
+      ELSEIF lv_items <> 0.
+        apply( EXPORTING at   = at
+                         node = lv_items
+                         inst = lv_item
+                         path = |{ at-path }/items|
+               CHANGING  eval = eval ).
+      ENDIF.
+    ENDLOOP.
+    IF lv_items <> 0.
+      eval-all_items = abap_true.
+    ENDIF.
+
+    IF lv_contains = 0.
+      RETURN.
+    ENDIF.
+
+    " contains: how many items match - the items that do not are no error
+    LOOP AT lt_item INTO lv_item.
+      lv_position = sy-tabix - 1.
+      ls_item = eval( VALUE #( doc  = at-doc
+                               node = lv_contains
+                               inst = lv_item
+                               path = |{ at-path }/contains| ) ).
+      IF ls_item-valid = abap_true.
+        lv_count = lv_count + 1.
+        INSERT lv_position INTO TABLE eval-t_item.
+      ENDIF.
+    ENDLOOP.
+
+    DATA(lv_id) = keyword( at   = at
+                           name = `minContains` ).
+    IF lv_id <> 0.
+      lv_min = schema_count( at = at
+                             id = lv_id ).
+    ENDIF.
+    lv_id = keyword( at   = at
+                     name = `maxContains` ).
+    IF lv_id <> 0.
+      lv_max = schema_count( at = at
+                             id = lv_id ).
+    ENDIF.
+
+    IF lv_count < lv_min.
+      add_error( EXPORTING at      = at
+                           keyword = COND #( WHEN keyword( at   = at
+                                                           name = `minContains` ) <> 0 THEN `minContains` ELSE `contains` )
+                           message = |{ lv_count } items match contains, fewer than { lv_min }|
+                 CHANGING  eval    = eval ).
+    ENDIF.
+    IF lv_max >= 0 AND lv_count > lv_max.
+      add_error( EXPORTING at      = at
+                           keyword = `maxContains`
+                           message = |{ lv_count } items match contains, more than { lv_max }|
+                 CHANGING  eval    = eval ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD kw_logic.
+
+    DATA lv_valid TYPE i.
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    DATA ls_sub TYPE ty_s_eval.
+    DATA ls_one TYPE ty_s_eval.
+    DATA lt_valid TYPE string_table.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+
+    DATA(lv_id) = keyword( at   = at
+                           name = `allOf` ).
+    IF lv_id <> 0.
+      LOOP AT lo_doc->children( lv_id ) INTO DATA(lv_sub).
+        apply( EXPORTING at   = at
+                         node = lv_sub
+                         inst = at-inst
+                         path = |{ at-path }/allOf/{ sy-tabix - 1 }|
+               IMPORTING sub  = ls_sub
+               CHANGING  eval = eval ).
+        IF ls_sub-valid = abap_true.
+          merge( EXPORTING from = ls_sub
+                 CHANGING  eval = eval ).
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
+    " anyOf and oneOf evaluate every subschema: the annotations of each one
+    " that passes count
+    lv_id = keyword( at   = at
+                     name = `anyOf` ).
+    IF lv_id <> 0.
+      CLEAR: lv_valid, lt_error.
+      LOOP AT lo_doc->children( lv_id ) INTO lv_sub.
+        ls_sub = eval( VALUE #( doc  = at-doc
+                                node = lv_sub
+                                inst = at-inst
+                                path = |{ at-path }/anyOf/{ sy-tabix - 1 }| ) ).
+        IF ls_sub-valid = abap_true.
+          lv_valid = lv_valid + 1.
+          merge( EXPORTING from = ls_sub
+                 CHANGING  eval = eval ).
+        ELSE.
+          INSERT LINES OF ls_sub-t_error INTO TABLE lt_error.
+        ENDIF.
+      ENDLOOP.
+      IF lv_valid = 0.
+        add_error( EXPORTING at      = at
+                             keyword = `anyOf`
+                             message = `the value matches none of the schemas of anyOf`
+                   CHANGING  eval    = eval ).
+        INSERT LINES OF lt_error INTO TABLE eval-t_error.
+      ENDIF.
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `oneOf` ).
+    IF lv_id <> 0.
+      CLEAR: lv_valid, lt_error, lt_valid.
+      LOOP AT lo_doc->children( lv_id ) INTO lv_sub.
+        " sy-tabix is taken before the evaluation, which loops itself
+        DATA(lv_index) = sy-tabix - 1.
+        ls_sub = eval( VALUE #( doc  = at-doc
+                                node = lv_sub
+                                inst = at-inst
+                                path = |{ at-path }/oneOf/{ lv_index }| ) ).
+        IF ls_sub-valid = abap_true.
+          lv_valid = lv_valid + 1.
+          ls_one = ls_sub.
+          INSERT |{ lv_index }| INTO TABLE lt_valid.
+        ELSE.
+          INSERT LINES OF ls_sub-t_error INTO TABLE lt_error.
+        ENDIF.
+      ENDLOOP.
+      IF lv_valid = 1.
+        merge( EXPORTING from = ls_one
+               CHANGING  eval = eval ).
+      ELSEIF lv_valid = 0.
+        add_error( EXPORTING at      = at
+                             keyword = `oneOf`
+                             message = `the value matches none of the schemas of oneOf`
+                   CHANGING  eval    = eval ).
+        INSERT LINES OF lt_error INTO TABLE eval-t_error.
+      ELSE.
+        add_error( EXPORTING at      = at
+                             keyword = `oneOf`
+                             message = |the value matches more than one schema of oneOf: { concat_lines_of( table = lt_valid sep = `, ` ) }|
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+    lv_id = keyword( at   = at
+                     name = `not` ).
+    IF lv_id <> 0.
+      ls_sub = eval( VALUE #( doc  = at-doc
+                              node = lv_id
+                              inst = at-inst
+                              path = |{ at-path }/not| ) ).
+      IF ls_sub-valid = abap_true.
+        add_error( EXPORTING at      = at
+                             keyword = `not`
+                             message = `the value matches the schema of not`
+                   CHANGING  eval    = eval ).
+      ENDIF.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD kw_conditional.
+
+    DATA ls_sub TYPE ty_s_eval.
+
+    DATA(lv_if) = keyword( at   = at
+                           name = `if` ).
+    IF lv_if = 0.
+      RETURN.
+    ENDIF.
+
+    " the outcome of if is no error of its own - it picks then or else
+    DATA(ls_if) = eval( VALUE #( doc  = at-doc
+                                 node = lv_if
+                                 inst = at-inst
+                                 path = |{ at-path }/if| ) ).
+    IF ls_if-valid = abap_true.
+      merge( EXPORTING from = ls_if
+             CHANGING  eval = eval ).
+      DATA(lv_then) = keyword( at   = at
+                               name = `then` ).
+      IF lv_then <> 0.
+        apply( EXPORTING at   = at
+                         node = lv_then
+                         inst = at-inst
+                         path = |{ at-path }/then|
+               IMPORTING sub  = ls_sub
+               CHANGING  eval = eval ).
+      ENDIF.
+    ELSE.
+      DATA(lv_else) = keyword( at   = at
+                               name = `else` ).
+      IF lv_else <> 0.
+        apply( EXPORTING at   = at
+                         node = lv_else
+                         inst = at-inst
+                         path = |{ at-path }/else|
+               IMPORTING sub  = ls_sub
+               CHANGING  eval = eval ).
+      ENDIF.
+    ENDIF.
+    IF ls_sub-valid = abap_true.
+      merge( EXPORTING from = ls_sub
+             CHANGING  eval = eval ).
+    ENDIF.
 
   ENDMETHOD.
 

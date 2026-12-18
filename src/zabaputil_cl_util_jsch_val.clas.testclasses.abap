@@ -13,6 +13,18 @@ CLASS ltcl_val DEFINITION FINAL
     METHODS arrays FOR TESTING.
     METHODS objects FOR TESTING.
     METHODS wrong_schema FOR TESTING.
+    METHODS properties FOR TESTING.
+    METHODS pattern_properties FOR TESTING.
+    METHODS additional_properties FOR TESTING.
+    METHODS property_names FOR TESTING.
+    METHODS items FOR TESTING.
+    METHODS contains FOR TESTING.
+    METHODS all_of FOR TESTING.
+    METHODS any_of FOR TESTING.
+    METHODS one_of FOR TESTING.
+    METHODS not FOR TESTING.
+    METHODS if_then_else FOR TESTING.
+    METHODS nested_locations FOR TESTING.
 
     "! The errors of a document against a schema
     METHODS errors
@@ -279,6 +291,191 @@ CLASS ltcl_val IMPLEMENTATION.
         cl_abap_unit_assert=>fail( `type 5 was taken` ).
       CATCH zabaputil_cx_util_jsch_error.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD properties.
+
+    assert_valid( schema = `{"properties":{"name":{"type":"string"},"age":{"type":"integer"}}}`
+                  json   = `{"name":"ACME GmbH","city":1}` ).
+    assert_error( schema            = `{"properties":{"name":{"type":"string"}}}`
+                  json              = `{"name":1}`
+                  keyword_location  = `/properties/name/type`
+                  instance_location = `/name` ).
+    " a name with ~ and / in both locations
+    assert_error( schema            = `{"properties":{"a/b~c":false}}`
+                  json              = `{"a/b~c":1}`
+                  keyword_location  = `/properties/a~1b~0c`
+                  instance_location = `/a~1b~0c` ).
+
+  ENDMETHOD.
+
+  METHOD pattern_properties.
+
+    assert_valid( schema = `{"patternProperties":{"^x-":{"type":"string"}}}`
+                  json   = `{"x-acme":"a","name":1}` ).
+    assert_error( schema            = `{"patternProperties":{"^x-":{"type":"string"}}}`
+                  json              = `{"x-acme":1}`
+                  keyword_location  = `/patternProperties/^x-/type`
+                  instance_location = `/x-acme` ).
+
+  ENDMETHOD.
+
+  METHOD additional_properties.
+
+    DATA(lv_schema) = `{"properties":{"name":{}},"patternProperties":{"^x-":{}},"additionalProperties":false}`.
+    assert_valid( schema = lv_schema
+                  json   = `{"name":"ACME GmbH","x-id":1}` ).
+    assert_error( schema            = lv_schema
+                  json              = `{"name":"ACME GmbH","city":"Berlin"}`
+                  keyword_location  = `/additionalProperties`
+                  instance_location = `/city` ).
+    assert_error( schema            = `{"additionalProperties":{"type":"number"}}`
+                  json              = `{"a":1,"b":"2"}`
+                  keyword_location  = `/additionalProperties/type`
+                  instance_location = `/b` ).
+
+  ENDMETHOD.
+
+  METHOD property_names.
+
+    assert_valid( schema = `{"propertyNames":{"maxLength":3}}`
+                  json   = `{"abc":1,"de":2}` ).
+    assert_error( schema            = `{"propertyNames":{"maxLength":3}}`
+                  json              = `{"abc":1,"defg":2}`
+                  keyword_location  = `/propertyNames/maxLength`
+                  instance_location = `/defg` ).
+
+  ENDMETHOD.
+
+  METHOD items.
+
+    DATA(lv_schema) = `{"prefixItems":[{"type":"string"},{"type":"number"}],"items":{"type":"boolean"}}`.
+    assert_valid( schema = lv_schema
+                  json   = `["a",1,true,false]` ).
+    assert_valid( schema = lv_schema
+                  json   = `["a"]` ).
+    assert_error( schema            = lv_schema
+                  json              = `["a","b"]`
+                  keyword_location  = `/prefixItems/1/type`
+                  instance_location = `/1` ).
+    assert_error( schema            = lv_schema
+                  json              = `["a",1,true,null]`
+                  keyword_location  = `/items/type`
+                  instance_location = `/3` ).
+    assert_error( schema            = `{"prefixItems":[{}],"items":false}`
+                  json              = `[1,2]`
+                  keyword_location  = `/items`
+                  instance_location = `/1` ).
+
+  ENDMETHOD.
+
+  METHOD contains.
+
+    assert_valid( schema = `{"contains":{"type":"integer"}}`
+                  json   = `["a",1]` ).
+    assert_error( schema           = `{"contains":{"type":"integer"}}`
+                  json             = `["a","b"]`
+                  keyword_location = `/contains` ).
+    assert_error( schema           = `{"contains":{"type":"integer"},"minContains":2}`
+                  json             = `["a",1]`
+                  keyword_location = `/minContains` ).
+    assert_error( schema           = `{"contains":{"type":"integer"},"maxContains":1}`
+                  json             = `[1,2]`
+                  keyword_location = `/maxContains` ).
+    assert_valid( schema = `{"contains":{"type":"integer"},"minContains":0}`
+                  json   = `[]` ).
+    " minContains alone does nothing
+    assert_valid( schema = `{"minContains":2}`
+                  json   = `[]` ).
+
+  ENDMETHOD.
+
+  METHOD all_of.
+
+    DATA(lv_schema) = `{"allOf":[{"type":"string"},{"maxLength":3}]}`.
+    assert_valid( schema = lv_schema
+                  json   = `"abc"` ).
+    assert_error( schema           = lv_schema
+                  json             = `"abcd"`
+                  keyword_location = `/allOf/1/maxLength` ).
+
+  ENDMETHOD.
+
+  METHOD any_of.
+
+    DATA(lv_schema) = `{"anyOf":[{"type":"string"},{"minimum":2}]}`.
+    assert_valid( schema = lv_schema
+                  json   = `"a"` ).
+    assert_valid( schema = lv_schema
+                  json   = `3` ).
+
+    " the keyword fails, with the errors of every subschema after it
+    DATA(lt_error) = errors( schema = lv_schema
+                             json   = `1` ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_error ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `/anyOf`
+                                        act = lt_error[ 1 ]-keyword_location ).
+    cl_abap_unit_assert=>assert_equals( exp = `/anyOf/0/type`
+                                        act = lt_error[ 2 ]-keyword_location ).
+    cl_abap_unit_assert=>assert_equals( exp = `/anyOf/1/minimum`
+                                        act = lt_error[ 3 ]-keyword_location ).
+
+  ENDMETHOD.
+
+  METHOD one_of.
+
+    DATA(lv_schema) = `{"oneOf":[{"type":"integer"},{"minimum":2}]}`.
+    assert_valid( schema = lv_schema
+                  json   = `1` ).
+    assert_valid( schema = lv_schema
+                  json   = `2.5` ).
+    assert_error( schema           = lv_schema
+                  json             = `3`
+                  keyword_location = `/oneOf` ).
+    DATA(lt_error) = errors( schema = lv_schema
+                             json   = `1.5` ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_error ) ).
+
+  ENDMETHOD.
+
+  METHOD not.
+
+    assert_valid( schema = `{"not":{"type":"string"}}`
+                  json   = `1` ).
+    assert_error( schema           = `{"not":{"type":"string"}}`
+                  json             = `"a"`
+                  keyword_location = `/not` ).
+
+  ENDMETHOD.
+
+  METHOD if_then_else.
+
+    DATA(lv_schema) = `{"if":{"properties":{"country":{"const":"DE"}}},` &&
+                      ` "then":{"required":["vat_id"]},"else":{"required":["tax_id"]}}`.
+    assert_valid( schema = lv_schema
+                  json   = `{"country":"DE","vat_id":"DE123456789"}` ).
+    assert_error( schema           = lv_schema
+                  json             = `{"country":"DE"}`
+                  keyword_location = `/then/required` ).
+    assert_error( schema           = lv_schema
+                  json             = `{"country":"AT"}`
+                  keyword_location = `/else/required` ).
+    " then and else without if do nothing
+    assert_valid( schema = `{"then":false,"else":false}`
+                  json   = `1` ).
+
+  ENDMETHOD.
+
+  METHOD nested_locations.
+
+    DATA(lv_schema) = `{"properties":{"t_line":{"items":{"properties":{"quantity":{"exclusiveMinimum":0}}}}}}`.
+    assert_error( schema            = lv_schema
+                  json              = `{"t_line":[{"quantity":1},{"quantity":0}]}`
+                  keyword_location  = `/properties/t_line/items/properties/quantity/exclusiveMinimum`
+                  instance_location = `/t_line/1/quantity` ).
 
   ENDMETHOD.
 

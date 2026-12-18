@@ -8,6 +8,7 @@ CLASS ltcl_jsch DEFINITION FINAL
     METHODS invalid_schema FOR TESTING.
     METHODS invalid_document FOR TESTING.
     METHODS dialect FOR TESTING.
+    METHODS readme_example FOR TESTING.
 
 ENDCLASS.
 
@@ -90,6 +91,33 @@ CLASS ltcl_jsch IMPLEMENTATION.
         cl_abap_unit_assert=>fail( `an unknown dialect was taken` ).
       CATCH zabaputil_cx_util_jsch_error.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD readme_example.
+
+    " compile the schema once
+    DATA(lo_schema) = zabaputil_cl_util_jsch=>create(
+      `{"type":"object","required":["name","vat_id"],` &&
+      ` "properties":{"name":{"type":"string","minLength":1},` &&
+      `              "vat_id":{"type":"string","pattern":"^DE[0-9]{9}$"}}}` ).
+
+    " validate a document
+    DATA(lo_result) = lo_schema->validate( `{"name":"ACME GmbH","vat_id":"DE12345"}` ).
+
+    cl_abap_unit_assert=>assert_false( lo_result->is_valid( ) ).
+    DATA(lt_error) = lo_result->errors( ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_error ) ).
+    DATA(ls_error) = lt_error[ 1 ].
+    cl_abap_unit_assert=>assert_equals( exp = `/vat_id`
+                                        act = ls_error-instance_location ).
+    cl_abap_unit_assert=>assert_equals( exp = `/properties/vat_id/pattern`
+                                        act = ls_error-keyword_location ).
+    cl_abap_unit_assert=>assert_equals( exp = `does not match the pattern ^DE[0-9]{9}$`
+                                        act = ls_error-message ).
+
+    cl_abap_unit_assert=>assert_true( lo_schema->is_valid( `{"name":"ACME GmbH","vat_id":"DE123456789"}` ) ).
 
   ENDMETHOD.
 
