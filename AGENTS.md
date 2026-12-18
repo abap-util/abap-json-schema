@@ -153,6 +153,8 @@ Choices TODO.md left open, and what was taken.
   leading and trailing zeros, power of ten); every comparison and `multipleOf` is exact on
   that form. No `f`, no `decfloat34` on the way: both round, and the test suite has numbers
   beyond them.
+- **No `class_constructor`** in the classes here: the transpiler runs it when the module is
+  loaded, before the context class is - what a class needs once is set up on first use.
 - **Regular expressions**: an ECMA-262 pattern is translated into one the engine of the
   context class (`regex_match( )`: PCRE where there, else POSIX) reads the same way - see
   README. A pattern the engine rejects is an error of the schema, never a silent pass.

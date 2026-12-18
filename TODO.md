@@ -102,7 +102,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   `serialize( node )` (compact JSON, for messages).
   *Done when:* unit tests cover every kind, nested documents, every escape, a non-BMP
   character, and ten invalid texts with their offset.
-- [ ] **1.2 `zabaputil_cl_util_jsch_num`.** `normalize( text )` gives sign, digits and power
+- [x] **1.2 `zabaputil_cl_util_jsch_num`.** `normalize( text )` gives sign, digits and power
   of ten; `compare( a b )`, `is_integer( a )`, `is_multiple( value of )` - exact, on the
   digits.
   *Done when:* tests cover `1.0` as an integer, `-0` equal to `0`, `1e308` against
