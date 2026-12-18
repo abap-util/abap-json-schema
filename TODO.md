@@ -118,7 +118,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   raises. What has no translation is listed in README.
   *Done when:* unit tests compare translated pattern texts, and searches of the mandatory
   `pattern` cases run under the transpiler.
-- [ ] **1.5 `zabaputil_cl_util_jsch_uri`.** `resolve( base reference )` after RFC 3986
+- [x] **1.5 `zabaputil_cl_util_jsch_uri`.** `resolve( base reference )` after RFC 3986
   section 5 (merge, remove dot segments), `split( uri )` into the URI without fragment and the
   fragment; `urn:` and `tag:` URIs kept as they are.
   *Done when:* tests cover the examples of RFC 3986 section 5.4.1 and a `urn:uuid:` base.
