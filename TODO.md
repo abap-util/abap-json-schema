@@ -73,7 +73,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   `.abapgit.xml`, `.gitignore`.
   *Done when:* `npm ci && npm test` is green with the facade as a placeholder class under
   `src/`.
-- [ ] **0.2 Workflows.** The lints for Standard ABAP and ABAP Cloud, the rename check, the
+- [x] **0.2 Workflows.** The lints for Standard ABAP and ABAP Cloud, the rename check, the
   transpiled unit tests as `main` ships and after the downport, the push of the downport to
   the branch `702`, the lint of `702`. Every action pinned to a commit sha with the tag as a
   comment.
