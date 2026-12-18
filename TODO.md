@@ -144,7 +144,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   returns which properties and items it evaluated, so that phase 3 can add `unevaluated*`.
   *Done when:* unit tests for each keyword, with nested errors and their locations, and the
   example of README runs as a unit test.
-- [ ] **1.9 `$ref` within one document and `$defs`.** A JSON Pointer fragment (with `~0`,
+- [x] **1.9 `$ref` within one document and `$defs`.** A JSON Pointer fragment (with `~0`,
   `~1` and percent-encoding), a reference to an embedded resource by its `$id`, `$ref` next to
   other keywords, recursion through `$ref` that consumes the document, and a loop that does
   not (raises instead of running forever). The keyword location runs through `$ref`; the

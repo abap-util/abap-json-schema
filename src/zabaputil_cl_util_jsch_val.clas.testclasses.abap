@@ -25,6 +25,13 @@ CLASS ltcl_val DEFINITION FINAL
     METHODS not FOR TESTING.
     METHODS if_then_else FOR TESTING.
     METHODS nested_locations FOR TESTING.
+    METHODS ref_pointer FOR TESTING.
+    METHODS ref_escaped FOR TESTING.
+    METHODS ref_by_id FOR TESTING.
+    METHODS ref_with_siblings FOR TESTING.
+    METHODS ref_recursive FOR TESTING.
+    METHODS ref_loop FOR TESTING.
+    METHODS ref_missing FOR TESTING.
 
     "! The errors of a document against a schema
     METHODS errors
@@ -476,6 +483,130 @@ CLASS ltcl_val IMPLEMENTATION.
                   json              = `{"t_line":[{"quantity":1},{"quantity":0}]}`
                   keyword_location  = `/properties/t_line/items/properties/quantity/exclusiveMinimum`
                   instance_location = `/t_line/1/quantity` ).
+
+  ENDMETHOD.
+
+  METHOD ref_pointer.
+
+    DATA(lv_schema) = `{"$defs":{"name":{"type":"string","minLength":1}},` &&
+                      ` "properties":{"name":{"$ref":"#/$defs/name"}}}`.
+    assert_valid( schema = lv_schema
+                  json   = `{"name":"ACME GmbH"}` ).
+    DATA(lt_error) = errors( schema = lv_schema
+                             json   = `{"name":""}` ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_error ) ).
+    DATA(ls_error) = lt_error[ 1 ].
+    " the keyword location runs through $ref, the absolute one names the target
+    cl_abap_unit_assert=>assert_equals( exp = `/properties/name/$ref/minLength`
+                                        act = ls_error-keyword_location ).
+    cl_abap_unit_assert=>assert_equals( exp = `#/$defs/name/minLength`
+                                        act = ls_error-absolute_keyword_location ).
+    cl_abap_unit_assert=>assert_equals( exp = `/name`
+                                        act = ls_error-instance_location ).
+
+    " a pointer into an array, under a keyword that is unknown
+    assert_error( schema            = `{"x-list":[{"type":"integer"},{"$ref":"#/x-list/0"}],"prefixItems":[{"$ref":"#/x-list/1"}]}`
+                  json              = `["a"]`
+                  keyword_location  = `/prefixItems/0/$ref/$ref/type`
+                  instance_location = `/0` ).
+
+  ENDMETHOD.
+
+  METHOD ref_escaped.
+
+    DATA(lv_schema) = `{"$defs":{"a/b":{"type":"integer"},"c~d":{"type":"integer"},"e%f":{"type":"integer"}},` &&
+                      ` "properties":{"x":{"$ref":"#/$defs/a~1b"},"y":{"$ref":"#/$defs/c~0d"},"z":{"$ref":"#/$defs/e%25f"}}}`.
+    assert_valid( schema = lv_schema
+                  json   = `{"x":1,"y":2,"z":3}` ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( errors( schema = lv_schema
+                                                             json   = `{"x":"1","y":"2","z":"3"}` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD ref_by_id.
+
+    " an embedded resource by its $id, resolved against the base of the root
+    DATA(lv_schema) = `{"$id":"https://example.com/schemas/customer.json",`.
+    lv_schema = lv_schema && ` "properties":{"address":{"$ref":"address.json"}},`.
+    lv_schema = lv_schema && ` "$defs":{"address":{"$id":"address.json","required":["city"],`.
+    lv_schema = lv_schema && `                     "properties":{"zip":{"$ref":"#/$defs/zip"}},`.
+    lv_schema = lv_schema && `                     "$defs":{"zip":{"type":"string"}}}}}`.
+    assert_valid( schema = lv_schema
+                  json   = `{"address":{"city":"Berlin","zip":"10115"}}` ).
+    DATA(lt_error) = errors( schema = lv_schema
+                             json   = `{"address":{"city":"Berlin","zip":10115}}` ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_error ) ).
+    DATA(ls_error) = lt_error[ 1 ].
+    " #/$defs/zip is resolved inside address.json, not inside the root
+    cl_abap_unit_assert=>assert_equals( exp = `https://example.com/schemas/address.json#/$defs/zip/type`
+                                        act = ls_error-absolute_keyword_location ).
+
+    " a urn as base URI
+    assert_error( schema            = `{"$id":"urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed","$defs":{"a":{"type":"string"}},"properties":{"b":{"$ref":"#/$defs/a"}}}`
+                  json              = `{"b":1}`
+                  keyword_location  = `/properties/b/$ref/type`
+                  instance_location = `/b` ).
+
+  ENDMETHOD.
+
+  METHOD ref_with_siblings.
+
+    " in 2020-12 the keywords next to $ref apply as well
+    DATA(lv_schema) = `{"$defs":{"s":{"type":"string"}},"$ref":"#/$defs/s","maxLength":2}`.
+    assert_valid( schema = lv_schema
+                  json   = `"ab"` ).
+    assert_error( schema           = lv_schema
+                  json             = `"abc"`
+                  keyword_location = `/maxLength` ).
+    assert_error( schema           = lv_schema
+                  json             = `1`
+                  keyword_location = `/$ref/type` ).
+
+  ENDMETHOD.
+
+  METHOD ref_recursive.
+
+    " a tree: the reference consumes the document on the way down
+    DATA(lv_schema) = `{"type":"object","properties":{"name":{"type":"string"},"children":{"type":"array","items":{"$ref":"#"}}}}`.
+    assert_valid( schema = lv_schema
+                  json   = `{"name":"a","children":[{"name":"b","children":[{"name":"c"}]}]}` ).
+    assert_error( schema            = lv_schema
+                  json              = `{"name":"a","children":[{"name":"b","children":[{"name":3}]}]}`
+                  keyword_location  = `/properties/children/items/$ref/properties/children/items/$ref/properties/name/type`
+                  instance_location = `/children/0/children/0/name` ).
+
+  ENDMETHOD.
+
+  METHOD ref_loop.
+
+    TRY.
+        errors( schema = `{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}`
+                json   = `1` ).
+        cl_abap_unit_assert=>fail( `a loop of references was followed` ).
+      CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*loops*`
+                                             act = lx_error->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD ref_missing.
+
+    TRY.
+        errors( schema = `{"$ref":"#/$defs/nothing"}`
+                json   = `1` ).
+        cl_abap_unit_assert=>fail( `a reference to nothing was followed` ).
+      CATCH zabaputil_cx_util_jsch_error.
+    ENDTRY.
+    TRY.
+        errors( schema = `{"$ref":"https://example.com/elsewhere.json"}`
+                json   = `1` ).
+        cl_abap_unit_assert=>fail( `a reference to an unknown schema was followed` ).
+      CATCH zabaputil_cx_util_jsch_error.
+    ENDTRY.
 
   ENDMETHOD.
 

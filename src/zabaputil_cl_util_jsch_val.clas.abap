@@ -103,6 +103,19 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
     DATA mt_resource TYPE ty_t_resource.
     DATA mt_info TYPE ty_t_info.
     DATA mo_inst TYPE REF TO zabaputil_cl_util_jsch_json.
+
+    TYPES:
+      "! A $ref being followed: its target and the value
+      BEGIN OF ty_s_active,
+        doc  TYPE i,
+        node TYPE i,
+        inst TYPE i,
+      END OF ty_s_active.
+    TYPES ty_t_active TYPE HASHED TABLE OF ty_s_active WITH UNIQUE KEY doc node inst.
+
+    "! The references being followed - the same target for the same value
+    "! twice is a loop that consumes nothing
+    DATA mt_active TYPE ty_t_active.
     CLASS-DATA gv_ascii TYPE string.
 
     "! Walks a schema: records base URI and resource of every schema node,
@@ -196,6 +209,30 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
         at   TYPE ty_s_at
       CHANGING
         eval TYPE ty_s_eval.
+
+    "! $ref
+    METHODS kw_ref
+      IMPORTING
+        at   TYPE ty_s_at
+      CHANGING
+        eval TYPE ty_s_eval.
+
+    "! What is known of a schema node; for a node the index did not reach
+    "! (a $ref into an unknown keyword) that of the nearest one it did
+    METHODS info
+      IMPORTING
+        doc           TYPE i
+        node          TYPE i
+      RETURNING
+        VALUE(result) TYPE ty_s_info.
+
+    "! The schema node a URI names: a resource, a JSON Pointer inside it
+    METHODS lookup
+      IMPORTING
+        at            TYPE ty_s_at
+        uri           TYPE string
+      RETURNING
+        VALUE(result) TYPE ty_s_active.
 
     "! The value of a keyword of the schema node; 0 when it is not there
     METHODS keyword
@@ -404,6 +441,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
   METHOD validate.
 
     mo_inst = instance.
+    CLEAR mt_active.
     result = eval( VALUE #( doc  = 1
                             node = 1
                             inst = 1 ) )-t_error.
@@ -425,6 +463,8 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
         ENDIF.
         RETURN.
       WHEN zabaputil_cl_util_jsch_json=>c_kind-object.
+        kw_ref( EXPORTING at   = at
+                CHANGING  eval = result ).
         kw_type( EXPORTING at   = at
                  CHANGING  eval = result ).
         kw_enum_const( EXPORTING at   = at
@@ -484,14 +524,11 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
   METHOD absolute.
 
     DATA(lo_doc) = mt_doc[ doc ].
-    ASSIGN mt_info[ doc = doc node = node ] TO FIELD-SYMBOL(<ls_info>).
-    IF sy-subrc <> 0.
-      result = `#` && lo_doc->pointer( node ).
-      RETURN.
-    ENDIF.
+    DATA(ls_info) = info( doc  = doc
+                          node = node ).
     DATA(lv_pointer) = lo_doc->pointer( node ).
-    DATA(lv_root) = lo_doc->pointer( <ls_info>-resource ).
-    result = <ls_info>-base && `#` && substring( val = lv_pointer off = strlen( lv_root ) ).
+    DATA(lv_root) = lo_doc->pointer( ls_info-resource ).
+    result = ls_info-base && `#` && substring( val = lv_pointer off = strlen( lv_root ) ).
 
   ENDMETHOD.
 
@@ -852,6 +889,105 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     IF ls_sub-valid = abap_true.
       merge( EXPORTING from = ls_sub
              CHANGING  eval = eval ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD info.
+
+    DATA lv_node TYPE i.
+
+    lv_node = node.
+    WHILE lv_node > 0.
+      ASSIGN mt_info[ doc = doc node = lv_node ] TO FIELD-SYMBOL(<ls_info>).
+      IF sy-subrc = 0.
+        result = <ls_info>.
+        result-node = node.
+        RETURN.
+      ENDIF.
+      lv_node = mt_doc[ doc ]->mt_node[ lv_node ]-parent.
+    ENDWHILE.
+    result = VALUE #( doc      = doc
+                      node     = node
+                      resource = 1 ).
+
+  ENDMETHOD.
+
+  METHOD lookup.
+
+    DATA(lv_resource) = zabaputil_cl_util_jsch_uri=>without_fragment( uri ).
+    DATA(lv_fragment) = zabaputil_cl_util_jsch_uri=>fragment( uri ).
+
+    ASSIGN mt_resource[ uri = lv_resource ] TO FIELD-SYMBOL(<ls_resource>).
+    IF sy-subrc <> 0.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
+        EXPORTING
+          val = |The reference { uri } at { absolute( doc  = at-doc
+                                                     node = at-node ) } names no schema that is known|.
+    ENDIF.
+
+    result-doc = <ls_resource>-doc.
+    IF lv_fragment IS INITIAL.
+      result-node = <ls_resource>-node.
+    ELSEIF substring( val = lv_fragment len = 1 ) = `/`.
+      result-node = mt_doc[ result-doc ]->resolve( pointer = lv_fragment
+                                                   from    = <ls_resource>-node ).
+    ENDIF.
+    IF result-node = 0.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
+        EXPORTING
+          val = |The reference { uri } at { absolute( doc  = at-doc
+                                                     node = at-node ) } names nothing in the schema|.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD kw_ref.
+
+    DATA ls_sub TYPE ty_s_eval.
+
+    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA(lv_ref) = keyword( at   = at
+                            name = `$ref` ).
+    IF lv_ref = 0.
+      RETURN.
+    ENDIF.
+    IF lo_doc->kind( lv_ref ) <> zabaputil_cl_util_jsch_json=>c_kind-string.
+      fail_schema( at      = at
+                   id      = lv_ref
+                   message = `$ref is a string` ).
+    ENDIF.
+
+    " the reference against the base URI of the schema it is in
+    DATA(lv_uri) = zabaputil_cl_util_jsch_uri=>resolve( base      = info( doc  = at-doc
+                                                                           node = at-node )-base
+                                                        reference = lo_doc->value( lv_ref ) ).
+    DATA(ls_target) = lookup( at  = at
+                              uri = lv_uri ).
+    ls_target-inst = at-inst.
+
+    INSERT ls_target INTO TABLE mt_active.
+    IF sy-subrc <> 0.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
+        EXPORTING
+          val = |The reference { lv_uri } loops without consuming the document|.
+    ENDIF.
+    TRY.
+        ls_sub = eval( VALUE #( doc  = ls_target-doc
+                                node = ls_target-node
+                                inst = at-inst
+                                path = |{ at-path }/$ref| ) ).
+      CLEANUP.
+        DELETE TABLE mt_active FROM ls_target.
+    ENDTRY.
+    DELETE TABLE mt_active FROM ls_target.
+
+    IF ls_sub-valid = abap_true.
+      merge( EXPORTING from = ls_sub
+             CHANGING  eval = eval ).
+    ELSE.
+      eval-valid = abap_false.
+      INSERT LINES OF ls_sub-t_error INTO TABLE eval-t_error.
     ENDIF.
 
   ENDMETHOD.
