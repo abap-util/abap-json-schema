@@ -162,7 +162,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   file - passed, failed, skipped, with the failures and the skip reasons - as JSON and as
   Markdown.
   *Done when:* the script runs locally against a checkout of the suite.
-- [ ] **2.2 Workflow `test_suite.yaml`.** On every pull request and push to `main`: checks
+- [x] **2.2 Workflow `test_suite.yaml`.** On every pull request and push to `main`: checks
   out the suite at the commit pinned in `.github/jsch-suite.json`, runs 2.1 for 2020-12,
   writes the Markdown report into the job summary and uploads both reports. Fails when the
   number of passed mandatory tests falls below the number recorded in `.github/jsch-suite.json`
