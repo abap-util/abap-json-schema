@@ -108,7 +108,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   *Done when:* tests cover `1.0` as an integer, `-0` equal to `0`, `1e308` against
   `0.123456789`, `0.0075` as a multiple of `0.0001`, integers of fifty digits, exponents with
   sign.
-- [ ] **1.3 `zabaputil_cl_util_jsch_result`.** `ty_s_error` (instance location, keyword
+- [x] **1.3 `zabaputil_cl_util_jsch_result`.** `ty_s_error` (instance location, keyword
   location, absolute keyword location, keyword, message), `is_valid( )`, `errors( )`.
 - [ ] **1.4 `zabaputil_cl_util_jsch_regex`.** `translate( pattern )` gives the pattern for the
   ABAP engine: `\d \D \w \W \s \S` and `.` as the classes ECMA-262 means, inside and outside a
