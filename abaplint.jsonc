@@ -1,0 +1,74 @@
+{
+  "global": {
+    "files": "/src/**/*.*"
+  },
+  "dependencies": [
+    {
+      "url": "https://github.com/abapedia/steampunk-2305-api-intersect-702",
+      "folder": "/deps",
+      "files": "/src/**/*.*"
+    }
+  ],
+  "syntax": {
+    "version": "v750",
+    "errorNamespace": "."
+  },
+  "rules": {
+    "abapdoc_html_tag": true,
+    "sort_empty_key": true,
+    "strict_sql": true,
+    // no method has RETURNING next to EXPORTING or CHANGING: bad style, and
+    // before 7.40 it does not compile - the downport leaves it as it is
+    "mix_returning": true,
+    // what the consumers' lints ask of a vendored class - on here, so that
+    // a class leaves this repository in a form a consumer can take over
+    "omit_parameter_name": true,
+    "prefix_is_current_class": true,
+    // statements with a successor that this repository no longer uses -
+    // listed so they do not come back (abaplint 2.120.116+). Not listed:
+    // CreateObject (CREATE OBJECT ... TYPE (name) has no NEW form in v750)
+    // and MoveCorresponding (generic field symbols as targets, where
+    // CORRESPONDING #( ) has no type)
+    "forbidden_statement": {
+      "statements": [
+        "Describe",
+        "Refresh",
+        "Ranges",
+        "SelectLoop",
+        "Collect",
+        "Overlay",
+        "Leave",
+        "TypePools",
+        "Perform",
+        "Form",
+        "Write",
+        "ReadTable",
+        "Append",
+        "GetReference",
+        "Check",
+        "Replace",
+        "Concatenate",
+        "Condense",
+        "Translate",
+        "Find",
+        "Shift"
+      ]
+    },
+    "downport": true,
+    "begin_end_names": true,
+    "check_ddic": true,
+    "check_include": true,
+    "check_syntax": true,
+    "global_class": true,
+    "definitions_top": false,
+    "implement_methods": true,
+    "method_implemented_twice": true,
+    "parser_error": true,
+    "superclass_final": true,
+    "unknown_types": true,
+    "xml_consistency": true,
+    // a failed ASSIGN in a loop keeps the previous binding, so IS ASSIGNED after
+    // it answers for the wrong row - UNASSIGN in front (abaplint 2.120.76+)
+    "is_assigned_in_loop": true
+  }
+}
