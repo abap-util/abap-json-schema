@@ -32,6 +32,7 @@ CLASS ltcl_val DEFINITION FINAL
     METHODS ref_recursive FOR TESTING.
     METHODS ref_loop FOR TESTING.
     METHODS ref_missing FOR TESTING.
+    METHODS annotations_twice FOR TESTING.
 
     "! The errors of a document against a schema
     METHODS errors
@@ -607,6 +608,16 @@ CLASS ltcl_val IMPLEMENTATION.
         cl_abap_unit_assert=>fail( `a reference to an unknown schema was followed` ).
       CATCH zabaputil_cx_util_jsch_error.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD annotations_twice.
+
+    " two subschemas that evaluate the same property and the same item
+    assert_valid( schema = `{"allOf":[{"properties":{"a":{}},"prefixItems":[{}]},{"properties":{"a":{}},"prefixItems":[{}]}]}`
+                  json   = `{"a":1}` ).
+    assert_valid( schema = `{"allOf":[{"prefixItems":[{}]},{"prefixItems":[{}]}]}`
+                  json   = `[1]` ).
 
   ENDMETHOD.
 

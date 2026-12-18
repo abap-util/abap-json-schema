@@ -547,8 +547,13 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
   METHOD merge.
 
-    INSERT LINES OF from-t_prop INTO TABLE eval-t_prop.
-    INSERT LINES OF from-t_item INTO TABLE eval-t_item.
+    " one by one: INSERT LINES OF a name the table has already dumps
+    LOOP AT from-t_prop INTO DATA(lv_name).
+      INSERT lv_name INTO TABLE eval-t_prop.
+    ENDLOOP.
+    LOOP AT from-t_item INTO DATA(lv_item).
+      INSERT lv_item INTO TABLE eval-t_item.
+    ENDLOOP.
     IF from-all_items = abap_true.
       eval-all_items = abap_true.
     ENDIF.
