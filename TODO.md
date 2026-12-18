@@ -78,7 +78,7 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
   the branch `702`, the lint of `702`. Every action pinned to a commit sha with the tag as a
   comment.
   *Done when:* all workflows are green on the pull request.
-- [ ] **0.3 The context class.** Take over `zabaputil_cl_util_jsch_context` and
+- [x] **0.3 The context class.** Take over `zabaputil_cl_util_jsch_context` and
   `zabaputil_cx_util_jsch_error` as copies from abap-util/technical-api, trimmed to the
   members the classes here name - with `.github/scripts/vendor-context.mjs`,
   `.github/abap-util.json` and the workflow `sync`. The copies are never edited here.

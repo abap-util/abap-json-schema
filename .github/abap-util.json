@@ -1,0 +1,25 @@
+{
+  "master": "abap-util/technical-api",
+  "commit": "798e06b3e679e07911ad895571c21f90299cdd3c",
+  "rename": [
+    [
+      "zabaputil_cl_util_jsch_context",
+      "zabaputil_cl_util_util_context"
+    ],
+    [
+      "zabaputil_cx_util_jsch_error",
+      "zabaputil_cx_util_util_error"
+    ]
+  ],
+  "copies": [
+    {
+      "copy": "src/zabaputil_cl_util_jsch_context.clas.abap",
+      "master": "src/zabaputil_cl_util_util_context.clas.abap",
+      "trimmed": true
+    },
+    {
+      "copy": "src/zabaputil_cx_util_jsch_error.clas.abap",
+      "master": "src/zabaputil_cx_util_util_error.clas.abap"
+    }
+  ]
+}
