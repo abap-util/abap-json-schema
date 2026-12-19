@@ -712,23 +712,22 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
 
-    DATA(lv_id) = keyword( at   = at
-                           name = `minContains` ).
-    IF lv_id <> 0.
+    DATA(lv_min_id) = keyword( at   = at
+                               name = `minContains` ).
+    IF lv_min_id <> 0.
       lv_min = schema_count( at = at
-                             id = lv_id ).
+                             id = lv_min_id ).
     ENDIF.
-    lv_id = keyword( at   = at
-                     name = `maxContains` ).
-    IF lv_id <> 0.
+    DATA(lv_max_id) = keyword( at   = at
+                               name = `maxContains` ).
+    IF lv_max_id <> 0.
       lv_max = schema_count( at = at
-                             id = lv_id ).
+                             id = lv_max_id ).
     ENDIF.
 
     IF lv_count < lv_min.
       add_error( EXPORTING at      = at
-                           keyword = COND #( WHEN keyword( at   = at
-                                                           name = `minContains` ) <> 0 THEN `minContains` ELSE `contains` )
+                           keyword = COND #( WHEN lv_min_id <> 0 THEN `minContains` ELSE `contains` )
                            message = |{ lv_count } items match contains, fewer than { lv_min }|
                  CHANGING  eval    = eval ).
     ENDIF.
