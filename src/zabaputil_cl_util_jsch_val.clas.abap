@@ -1030,7 +1030,8 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                    id      = id
                    message = `a non-negative integer is expected` ).
     ENDIF.
-    " beyond 2^31 no string, array or object is that long
+    " ten digits or more: no string, array or object is that long - the
+    " largest i stands for it
     IF strlen( ls_num-digits ) + ls_num-exp > 9.
       result = 2147483647.
       RETURN.
