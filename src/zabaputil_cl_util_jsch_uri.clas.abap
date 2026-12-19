@@ -95,9 +95,14 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
 
   METHOD parse.
 
-    DATA(lv_rest) = CONV string( uri ).
+    DATA temp1 TYPE string.
+    DATA lv_rest LIKE temp1.
+    DATA lv_pos TYPE i.
+      DATA lv_scheme TYPE string.
+    temp1 = uri.
+    lv_rest = temp1.
 
-    DATA(lv_pos) = find( val = lv_rest sub = `#` ).
+    lv_pos = find( val = lv_rest sub = `#` ).
     IF lv_pos >= 0.
       result-has_fragment = abap_true.
       result-fragment = substring( val = lv_rest off = lv_pos + 1 ).
@@ -115,7 +120,7 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
     " which comes before any slash
     lv_pos = find( val = lv_rest sub = `:` ).
     IF lv_pos > 0.
-      DATA(lv_scheme) = substring( val = lv_rest len = lv_pos ).
+      lv_scheme = substring( val = lv_rest len = lv_pos ).
       IF lv_scheme NA `/`
           AND to_lower( substring( val = lv_scheme len = 1 ) ) CA `abcdefghijklmnopqrstuvwxyz`
           AND to_lower( lv_scheme ) CO `abcdefghijklmnopqrstuvwxyz0123456789+-.`.
@@ -162,7 +167,12 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
   METHOD remove_dot_segments.
 
     " RFC 3986, section 5.2.4
-    DATA(lv_in) = path.
+    DATA lv_in LIKE path.
+        DATA temp2 TYPE string.
+        DATA lv_last TYPE i.
+        DATA temp3 TYPE string.
+        DATA lv_next TYPE i.
+    lv_in = path.
     WHILE lv_in IS NOT INITIAL.
       IF strlen( lv_in ) >= 3 AND substring( val = lv_in len = 3 ) = `../`.
         lv_in = substring( val = lv_in off = 3 ).
@@ -173,14 +183,24 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
       ELSEIF lv_in = `/.`.
         lv_in = `/`.
       ELSEIF ( strlen( lv_in ) >= 4 AND substring( val = lv_in len = 4 ) = `/../` ) OR lv_in = `/..`.
-        lv_in = COND #( WHEN lv_in = `/..` THEN `/` ELSE substring( val = lv_in off = 3 ) ).
-        DATA(lv_last) = find( val = result sub = `/` occ = -1 ).
-        result = COND #( WHEN lv_last >= 0 THEN substring( val = result len = lv_last ) ELSE `` ).
+        IF lv_in = `/..`.
+          temp2 = `/`.
+        ELSE.
+          temp2 = substring( val = lv_in off = 3 ).
+        ENDIF.
+        lv_in = temp2.
+        lv_last = find( val = result sub = `/` occ = -1 ).
+        IF lv_last >= 0.
+          temp3 = substring( val = result len = lv_last ).
+        ELSE.
+          temp3 = ``.
+        ENDIF.
+        result = temp3.
       ELSEIF lv_in = `.` OR lv_in = `..`.
         CLEAR lv_in.
       ELSE.
         " the first segment, with its leading slash, up to the next slash
-        DATA(lv_next) = find( val = lv_in sub = `/` off = 1 ).
+        lv_next = find( val = lv_in sub = `/` off = 1 ).
         IF substring( val = lv_in len = 1 ) <> `/`.
           lv_next = find( val = lv_in sub = `/` ).
         ENDIF.
@@ -200,8 +220,12 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
 
     DATA ls_target TYPE ty_s_parts.
 
-    DATA(ls_ref) = parse( reference ).
-    DATA(ls_base) = parse( base ).
+    DATA ls_ref TYPE zabaputil_cl_util_jsch_uri=>ty_s_parts.
+    DATA ls_base TYPE zabaputil_cl_util_jsch_uri=>ty_s_parts.
+              DATA lv_last TYPE i.
+              DATA temp4 TYPE zabaputil_cl_util_jsch_uri=>ty_s_parts-path.
+    ls_ref = parse( reference ).
+    ls_base = parse( base ).
 
     " RFC 3986, section 5.2.2
     IF ls_ref-scheme IS NOT INITIAL.
@@ -228,8 +252,13 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
             IF ls_base-has_authority = abap_true AND ls_base-path IS INITIAL.
               ls_target-path = `/` && ls_ref-path.
             ELSE.
-              DATA(lv_last) = find( val = ls_base-path sub = `/` occ = -1 ).
-              ls_target-path = COND #( WHEN lv_last >= 0 THEN substring( val = ls_base-path len = lv_last + 1 ) )
+              lv_last = find( val = ls_base-path sub = `/` occ = -1 ).
+              IF lv_last >= 0.
+                temp4 = substring( val = ls_base-path len = lv_last + 1 ).
+              ELSE.
+                CLEAR temp4.
+              ENDIF.
+              ls_target-path = temp4
                             && ls_ref-path.
             ENDIF.
             ls_target-path = remove_dot_segments( ls_target-path ).
@@ -250,9 +279,10 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD without_fragment.
+    DATA lv_pos TYPE i.
 
     result = uri.
-    DATA(lv_pos) = find( val = result sub = `#` ).
+    lv_pos = find( val = result sub = `#` ).
     IF lv_pos >= 0.
       result = substring( val = result len = lv_pos ).
     ENDIF.
@@ -261,8 +291,12 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
 
   METHOD fragment.
 
-    DATA(lv_uri) = CONV string( uri ).
-    DATA(lv_pos) = find( val = lv_uri sub = `#` ).
+    DATA temp5 TYPE string.
+    DATA lv_uri LIKE temp5.
+    DATA lv_pos TYPE i.
+    temp5 = uri.
+    lv_uri = temp5.
+    lv_pos = find( val = lv_uri sub = `#` ).
     IF lv_pos >= 0.
       result = percent_decode( substring( val = lv_uri off = lv_pos + 1 ) ).
     ENDIF.
@@ -274,15 +308,20 @@ CLASS zabaputil_cl_util_jsch_uri IMPLEMENTATION.
     DATA lv_hex TYPE string.
     DATA lv_from TYPE i.
 
-    DATA(lv_val) = CONV string( val ).
+    DATA temp6 TYPE string.
+    DATA lv_val LIKE temp6.
+    DATA lv_len TYPE i.
+    DATA lv_pos TYPE i.
+    temp6 = val.
+    lv_val = temp6.
     IF lv_val NS `%`.
       result = lv_val.
       RETURN.
     ENDIF.
 
     " a run of %XX is one sequence of UTF-8 bytes
-    DATA(lv_len) = strlen( lv_val ).
-    DATA(lv_pos) = 0.
+    lv_len = strlen( lv_val ).
+    lv_pos = 0.
     WHILE lv_pos < lv_len.
       IF substring( val = lv_val off = lv_pos len = 1 ) = `%` AND lv_pos + 3 <= lv_len
           AND to_upper( substring( val = lv_val off = lv_pos + 1 len = 2 ) ) CO `0123456789ABCDEF`.

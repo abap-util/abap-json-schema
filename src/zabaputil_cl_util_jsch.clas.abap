@@ -69,15 +69,14 @@ CLASS zabaputil_cl_util_jsch IMPLEMENTATION.
 
   METHOD create.
 
-    result = NEW #( ).
-    result->mo_val = NEW #( schema  = zabaputil_cl_util_jsch_json=>parse( schema )
-                            dialect = dialect ).
+    CREATE OBJECT result.
+    CREATE OBJECT result->mo_val EXPORTING schema = zabaputil_cl_util_jsch_json=>parse( schema ) dialect = dialect.
 
   ENDMETHOD.
 
   METHOD validate.
 
-    result = NEW #( mo_val->validate( zabaputil_cl_util_jsch_json=>parse( json ) ) ).
+    CREATE OBJECT result EXPORTING T_ERROR = mo_val->validate( zabaputil_cl_util_jsch_json=>parse( json ) ).
 
   ENDMETHOD.
 

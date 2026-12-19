@@ -120,8 +120,16 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
     DATA lv_exp_neg TYPE abap_bool.
     DATA lv_exp TYPE i.
 
-    DATA(lv_val) = CONV string( val ).
-    DATA(lv_rest) = lv_val.
+    DATA temp3 TYPE string.
+    DATA lv_val LIKE temp3.
+    DATA lv_rest LIKE lv_val.
+    DATA lv_e TYPE i.
+        DATA temp1 TYPE xsdboolean.
+    DATA lv_dot TYPE i.
+    DATA lv_digits TYPE string.
+    temp3 = val.
+    lv_val = temp3.
+    lv_rest = lv_val.
 
     IF lv_rest IS NOT INITIAL AND substring( val = lv_rest len = 1 ) = `-`.
       result-neg = abap_true.
@@ -129,13 +137,14 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
     ENDIF.
 
     " the exponent
-    DATA(lv_e) = find( val = to_lower( lv_rest ) sub = `e` ).
+    lv_e = find( val = to_lower( lv_rest ) sub = `e` ).
     IF lv_e >= 0.
       lv_exp_text = substring( val = lv_rest off = lv_e + 1 ).
       lv_rest = substring( val = lv_rest len = lv_e ).
       IF lv_exp_text IS NOT INITIAL AND ( substring( val = lv_exp_text len = 1 ) = `+`
                                        OR substring( val = lv_exp_text len = 1 ) = `-` ).
-        lv_exp_neg = xsdbool( substring( val = lv_exp_text len = 1 ) = `-` ).
+        temp1 = boolc( substring( val = lv_exp_text len = 1 ) = `-` ).
+        lv_exp_neg = temp1.
         lv_exp_text = substring( val = lv_exp_text off = 1 ).
       ENDIF.
       IF lv_exp_text IS INITIAL OR lv_exp_text CN c_digits.
@@ -156,7 +165,7 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
     ENDIF.
 
     " the integer part and the fraction
-    DATA(lv_dot) = find( val = lv_rest sub = `.` ).
+    lv_dot = find( val = lv_rest sub = `.` ).
     IF lv_dot >= 0.
       lv_int = substring( val = lv_rest len = lv_dot ).
       lv_frac = substring( val = lv_rest off = lv_dot + 1 ).
@@ -177,7 +186,7 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
       CLEAR result.
       RETURN.
     ENDIF.
-    DATA(lv_digits) = shift_right( val = result-digits sub = `0` ).
+    lv_digits = shift_right( val = result-digits sub = `0` ).
     result-exp = result-exp + strlen( result-digits ) - strlen( lv_digits ).
     result-digits = lv_digits.
 
@@ -197,10 +206,38 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
     DATA lv_b TYPE string.
 
     " the signs first - zero has none
-    DATA(lv_sign_a) = COND i( WHEN a-digits IS INITIAL THEN 0 WHEN a-neg = abap_true THEN -1 ELSE 1 ).
-    DATA(lv_sign_b) = COND i( WHEN b-digits IS INITIAL THEN 0 WHEN b-neg = abap_true THEN -1 ELSE 1 ).
+    DATA temp4 TYPE i.
+    DATA lv_sign_a LIKE temp4.
+    DATA temp5 TYPE i.
+    DATA lv_sign_b LIKE temp5.
+      DATA temp6 TYPE i.
+    DATA lv_top_a TYPE i.
+    DATA lv_top_b TYPE i.
+      DATA temp7 TYPE i.
+      DATA temp8 TYPE i.
+    IF a-digits IS INITIAL.
+      temp4 = 0.
+    ELSEIF a-neg = abap_true.
+      temp4 = -1.
+    ELSE.
+      temp4 = 1.
+    ENDIF.
+    lv_sign_a = temp4.
+    IF b-digits IS INITIAL.
+      temp5 = 0.
+    ELSEIF b-neg = abap_true.
+      temp5 = -1.
+    ELSE.
+      temp5 = 1.
+    ENDIF.
+    lv_sign_b = temp5.
     IF lv_sign_a <> lv_sign_b.
-      result = COND #( WHEN lv_sign_a < lv_sign_b THEN -1 ELSE 1 ).
+      IF lv_sign_a < lv_sign_b.
+        temp6 = -1.
+      ELSE.
+        temp6 = 1.
+      ENDIF.
+      result = temp6.
       RETURN.
     ENDIF.
     IF lv_sign_a = 0.
@@ -208,10 +245,15 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
     ENDIF.
 
     " the same sign: the place of the first digit, then the digits
-    DATA(lv_top_a) = strlen( a-digits ) + a-exp.
-    DATA(lv_top_b) = strlen( b-digits ) + b-exp.
+    lv_top_a = strlen( a-digits ) + a-exp.
+    lv_top_b = strlen( b-digits ) + b-exp.
     IF lv_top_a <> lv_top_b.
-      result = COND #( WHEN lv_top_a < lv_top_b THEN -1 ELSE 1 ).
+      IF lv_top_a < lv_top_b.
+        temp7 = -1.
+      ELSE.
+        temp7 = 1.
+      ENDIF.
+      result = temp7.
     ELSE.
       lv_a = a-digits.
       lv_b = b-digits.
@@ -221,7 +263,14 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
       WHILE strlen( lv_b ) < strlen( lv_a ).
         lv_b = lv_b && `0`.
       ENDWHILE.
-      result = COND #( WHEN lv_a < lv_b THEN -1 WHEN lv_a > lv_b THEN 1 ELSE 0 ).
+      IF lv_a < lv_b.
+        temp8 = -1.
+      ELSEIF lv_a > lv_b.
+        temp8 = 1.
+      ELSE.
+        temp8 = 0.
+      ENDIF.
+      result = temp8.
     ENDIF.
     IF lv_sign_a < 0.
       result = 0 - result.
@@ -231,11 +280,14 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
 
   METHOD is_integer.
 
-    result = xsdbool( val-exp >= 0 ).
+    DATA temp2 TYPE xsdboolean.
+    temp2 = boolc( val-exp >= 0 ).
+    result = temp2.
 
   ENDMETHOD.
 
   METHOD is_multiple.
+    DATA lv_e TYPE zabaputil_cl_util_jsch_num=>ty_s_num-exp.
 
     IF divisor-digits IS INITIAL.
       RETURN.
@@ -247,7 +299,7 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
 
     " val / divisor = ( A / B ) x 10^e with A and B the digits. For e < 0
     " that is an integer only if A ended in zeros - normalised, it does not
-    DATA(lv_e) = val-exp - divisor-exp.
+    lv_e = val-exp - divisor-exp.
     IF lv_e < 0.
       RETURN.
     ENDIF.
@@ -265,29 +317,48 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
     DATA lv_digit TYPE string.
     DATA lv_pos TYPE i.
 
-    DATA(lv_len) = strlen( digits ).
-    DATA(lv_all) = lv_len + zeros.
+    DATA lv_len TYPE i.
+    DATA lv_all TYPE i.
+        DATA temp9 TYPE string.
+        DATA temp10 TYPE i.
+      DATA temp3 TYPE xsdboolean.
+      DATA temp11 TYPE string.
+    DATA temp4 TYPE xsdboolean.
+    lv_len = strlen( digits ).
+    lv_all = lv_len + zeros.
 
     " a divisor of up to 29 digits: the remainder times ten fits a packed
     " number of 31 digits
     IF strlen( divisor ) <= 29.
       lv_divisor = divisor.
       WHILE lv_pos < lv_all.
-        lv_digit = COND #( WHEN lv_pos < lv_len THEN substring( val = digits off = lv_pos len = 1 ) ELSE `0` ).
-        lv_rest = ( lv_rest * 10 + CONV i( lv_digit ) ) MOD lv_divisor.
+        IF lv_pos < lv_len.
+          temp9 = substring( val = digits off = lv_pos len = 1 ).
+        ELSE.
+          temp9 = `0`.
+        ENDIF.
+        lv_digit = temp9.
+        temp10 = lv_digit.
+        lv_rest = ( lv_rest * 10 + temp10 ) MOD lv_divisor.
         " a remainder of zero followed by zeros only stays zero
         IF lv_rest = 0 AND lv_pos >= lv_len.
           EXIT.
         ENDIF.
         lv_pos = lv_pos + 1.
       ENDWHILE.
-      result = xsdbool( lv_rest = 0 ).
+      temp3 = boolc( lv_rest = 0 ).
+      result = temp3.
       RETURN.
     ENDIF.
 
     " a longer divisor: long division on the digit strings
     WHILE lv_pos < lv_all.
-      lv_digit = COND #( WHEN lv_pos < lv_len THEN substring( val = digits off = lv_pos len = 1 ) ELSE `0` ).
+      IF lv_pos < lv_len.
+        temp11 = substring( val = digits off = lv_pos len = 1 ).
+      ELSE.
+        temp11 = `0`.
+      ENDIF.
+      lv_digit = temp11.
       lv_rest_text = shift_left( val = lv_rest_text && lv_digit sub = `0` ).
       WHILE compare_digits( a = lv_rest_text
                             b = divisor ) >= 0.
@@ -299,16 +370,31 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
       ENDIF.
       lv_pos = lv_pos + 1.
     ENDWHILE.
-    result = xsdbool( lv_rest_text IS INITIAL ).
+    temp4 = boolc( lv_rest_text IS INITIAL ).
+    result = temp4.
 
   ENDMETHOD.
 
   METHOD compare_digits.
+      DATA temp12 TYPE i.
+      DATA temp13 TYPE i.
 
     IF strlen( a ) <> strlen( b ).
-      result = COND #( WHEN strlen( a ) < strlen( b ) THEN -1 ELSE 1 ).
+      IF strlen( a ) < strlen( b ).
+        temp12 = -1.
+      ELSE.
+        temp12 = 1.
+      ENDIF.
+      result = temp12.
     ELSE.
-      result = COND #( WHEN a < b THEN -1 WHEN a > b THEN 1 ELSE 0 ).
+      IF a < b.
+        temp13 = -1.
+      ELSEIF a > b.
+        temp13 = 1.
+      ELSE.
+        temp13 = 0.
+      ENDIF.
+      result = temp13.
     ENDIF.
 
   ENDMETHOD.
@@ -318,12 +404,18 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
     DATA lv_borrow TYPE i.
     DATA lv_digit TYPE i.
 
-    DATA(lv_a) = strlen( a ) - 1.
-    DATA(lv_b) = strlen( b ) - 1.
+    DATA lv_a TYPE i.
+    DATA lv_b TYPE i.
+      DATA temp14 TYPE i.
+        DATA temp15 TYPE i.
+    lv_a = strlen( a ) - 1.
+    lv_b = strlen( b ) - 1.
     WHILE lv_a >= 0.
-      lv_digit = CONV i( substring( val = a off = lv_a len = 1 ) ) - lv_borrow.
+      temp14 = substring( val = a off = lv_a len = 1 ).
+      lv_digit = temp14 - lv_borrow.
       IF lv_b >= 0.
-        lv_digit = lv_digit - CONV i( substring( val = b off = lv_b len = 1 ) ).
+        temp15 = substring( val = b off = lv_b len = 1 ).
+        lv_digit = lv_digit - temp15.
       ENDIF.
       IF lv_digit < 0.
         lv_digit = lv_digit + 10.
@@ -340,12 +432,18 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD canonical.
+    DATA temp16 TYPE string.
 
     IF val-digits IS INITIAL.
       result = `0`.
       RETURN.
     ENDIF.
-    result = COND #( WHEN val-neg = abap_true THEN `-` ) && val-digits && |e{ val-exp }|.
+    IF val-neg = abap_true.
+      temp16 = `-`.
+    ELSE.
+      CLEAR temp16.
+    ENDIF.
+    result = temp16 && val-digits && |e{ val-exp }|.
 
   ENDMETHOD.
 

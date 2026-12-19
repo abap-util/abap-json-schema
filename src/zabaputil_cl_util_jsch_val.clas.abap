@@ -61,7 +61,7 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
 
   PRIVATE SECTION.
 
-    TYPES ty_t_doc TYPE STANDARD TABLE OF REF TO zabaputil_cl_util_jsch_json WITH EMPTY KEY.
+    TYPES ty_t_doc TYPE STANDARD TABLE OF REF TO zabaputil_cl_util_jsch_json WITH DEFAULT KEY.
 
     TYPES:
       "! What is known of a schema node: its base URI and the root of its resource
@@ -336,9 +336,12 @@ ENDCLASS.
 CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
   METHOD constructor.
+    DATA lv_kind TYPE string.
+    DATA lv_schema TYPE i.
+    DATA temp9 TYPE zabaputil_cl_util_jsch_val=>ty_s_resource.
 
     INSERT schema INTO TABLE mt_doc.
-    DATA(lv_kind) = schema->kind( 1 ).
+    lv_kind = schema->kind( 1 ).
     IF lv_kind <> zabaputil_cl_util_jsch_json=>c_kind-object AND lv_kind <> zabaputil_cl_util_jsch_json=>c_kind-boolean.
       RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
         EXPORTING
@@ -347,7 +350,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
     " the dialect: $schema of the root, else the caller's
     mv_dialect = dialect.
-    DATA(lv_schema) = schema->member( id          = 1
+    lv_schema = schema->member( id          = 1
                                       member_name = `$schema` ).
     IF schema->kind( lv_schema ) = zabaputil_cl_util_jsch_json=>c_kind-string.
       mv_dialect = schema->value( lv_schema ).
@@ -362,9 +365,11 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     ENDIF.
 
     " the root is a resource under its base URI, empty when it has no $id
-    INSERT VALUE #( uri  = ``
-                    doc  = 1
-                    node = 1 ) INTO TABLE mt_resource.
+    CLEAR temp9.
+    temp9-uri = ``.
+    temp9-doc = 1.
+    temp9-node = 1.
+    INSERT temp9 INTO TABLE mt_resource.
     index( doc      = 1
            node     = 1
            base     = ``
@@ -377,29 +382,52 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA lv_base TYPE string.
     DATA lv_resource TYPE i.
 
-    DATA(lo_doc) = mt_doc[ doc ].
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF mt_doc.
+    DATA temp8 LIKE sy-tabix.
+      DATA lv_id TYPE i.
+        DATA temp10 TYPE zabaputil_cl_util_jsch_val=>ty_s_resource.
+    DATA temp11 TYPE zabaputil_cl_util_jsch_val=>ty_s_info.
+    DATA temp12 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+    DATA lv_child LIKE LINE OF temp12.
+      DATA lv_keyword TYPE zabaputil_cl_util_jsch_json=>ty_s_node-member_name.
+      FIELD-SYMBOLS <temp9> LIKE LINE OF lo_doc->mt_node.
+      DATA temp14 LIKE sy-tabix.
+          DATA temp13 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+          DATA lv_sub LIKE LINE OF temp13.
+    temp8 = sy-tabix.
+    READ TABLE mt_doc INDEX doc ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp7>.
     lv_base = base.
     lv_resource = resource.
 
     IF lo_doc->kind( node ) = zabaputil_cl_util_jsch_json=>c_kind-object.
       " $id makes the node a resource of its own
-      DATA(lv_id) = lo_doc->member( id          = node
+      lv_id = lo_doc->member( id          = node
                                     member_name = `$id` ).
       IF lo_doc->kind( lv_id ) = zabaputil_cl_util_jsch_json=>c_kind-string.
         lv_base = zabaputil_cl_util_jsch_uri=>without_fragment(
                       zabaputil_cl_util_jsch_uri=>resolve( base      = base
                                                            reference = lo_doc->value( lv_id ) ) ).
         lv_resource = node.
-        INSERT VALUE #( uri  = lv_base
-                        doc  = doc
-                        node = node ) INTO TABLE mt_resource.
+        CLEAR temp10.
+        temp10-uri = lv_base.
+        temp10-doc = doc.
+        temp10-node = node.
+        INSERT temp10 INTO TABLE mt_resource.
       ENDIF.
     ENDIF.
 
-    INSERT VALUE #( doc      = doc
-                    node     = node
-                    base     = lv_base
-                    resource = lv_resource ) INTO TABLE mt_info.
+    CLEAR temp11.
+    temp11-doc = doc.
+    temp11-node = node.
+    temp11-base = lv_base.
+    temp11-resource = lv_resource.
+    INSERT temp11 INTO TABLE mt_info.
 
     IF lo_doc->kind( node ) <> zabaputil_cl_util_jsch_json=>c_kind-object.
       RETURN.
@@ -407,8 +435,15 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
     " the subschemas, by the keywords that hold them - a value under any
     " other keyword (enum, const, an unknown keyword) is no schema
-    LOOP AT lo_doc->children( node ) INTO DATA(lv_child).
-      DATA(lv_keyword) = lo_doc->mt_node[ lv_child ]-member_name.
+    temp12 = lo_doc->children( node ).
+    LOOP AT temp12 INTO lv_child.
+      temp14 = sy-tabix.
+      READ TABLE lo_doc->mt_node INDEX lv_child ASSIGNING <temp9>.
+      sy-tabix = temp14.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      lv_keyword = <temp9>-member_name.
       CASE lv_keyword.
         WHEN `additionalProperties` OR `propertyNames` OR `items` OR `contains` OR `not`
           OR `if` OR `then` OR `else` OR `unevaluatedItems` OR `unevaluatedProperties`
@@ -419,7 +454,8 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                  resource = lv_resource ).
         WHEN `allOf` OR `anyOf` OR `oneOf` OR `prefixItems`
           OR `properties` OR `patternProperties` OR `$defs` OR `dependentSchemas`.
-          LOOP AT lo_doc->children( lv_child ) INTO DATA(lv_sub).
+          temp13 = lo_doc->children( lv_child ).
+          LOOP AT temp13 INTO lv_sub.
             index( doc      = doc
                    node     = lv_sub
                    base     = lv_base
@@ -437,18 +473,30 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD validate.
+    DATA temp14 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
 
     mo_inst = instance.
     CLEAR mt_active.
-    result = eval( VALUE #( doc  = 1
-                            node = 1
-                            inst = 1 ) )-t_error.
+    CLEAR temp14.
+    temp14-doc = 1.
+    temp14-node = 1.
+    temp14-inst = 1.
+    result = eval( temp14 )-t_error.
 
   ENDMETHOD.
 
   METHOD eval.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp15> LIKE LINE OF mt_doc.
+    DATA temp16 LIKE sy-tabix.
+    temp16 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp15>.
+    sy-tabix = temp16.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp15>.
     result-valid = abap_true.
 
     CASE lo_doc->kind( at-node ).
@@ -500,42 +548,62 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
   METHOD add_error.
 
-    DATA(lv_path) = at-path.
+    DATA lv_path LIKE at-path.
+    DATA lv_absolute TYPE string.
+    DATA temp15 TYPE zabaputil_cl_util_jsch_result=>ty_s_error.
+    lv_path = at-path.
     IF keyword IS NOT INITIAL.
       lv_path = lv_path && `/` && token( keyword ).
     ENDIF.
-    DATA(lv_absolute) = absolute( doc  = at-doc
+    lv_absolute = absolute( doc  = at-doc
                                   node = at-node ).
     IF keyword IS NOT INITIAL.
       lv_absolute = lv_absolute && `/` && token( keyword ).
     ENDIF.
 
     eval-valid = abap_false.
-    INSERT VALUE #( instance_location         = mo_inst->pointer( at-inst )
-                    keyword_location          = lv_path
-                    absolute_keyword_location = lv_absolute
-                    keyword                   = keyword
-                    message                   = message ) INTO TABLE eval-t_error.
+    CLEAR temp15.
+    temp15-instance_location = mo_inst->pointer( at-inst ).
+    temp15-keyword_location = lv_path.
+    temp15-absolute_keyword_location = lv_absolute.
+    temp15-keyword = keyword.
+    temp15-message = message.
+    INSERT temp15 INTO TABLE eval-t_error.
 
   ENDMETHOD.
 
   METHOD absolute.
 
-    DATA(lo_doc) = mt_doc[ doc ].
-    DATA(ls_info) = info( doc  = doc
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp17> LIKE LINE OF mt_doc.
+    DATA temp18 LIKE sy-tabix.
+    DATA ls_info TYPE zabaputil_cl_util_jsch_val=>ty_s_info.
+    DATA lv_pointer TYPE string.
+    DATA lv_root TYPE string.
+    temp18 = sy-tabix.
+    READ TABLE mt_doc INDEX doc ASSIGNING <temp17>.
+    sy-tabix = temp18.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp17>.
+    ls_info = info( doc  = doc
                           node = node ).
-    DATA(lv_pointer) = lo_doc->pointer( node ).
-    DATA(lv_root) = lo_doc->pointer( ls_info-resource ).
+    lv_pointer = lo_doc->pointer( node ).
+    lv_root = lo_doc->pointer( ls_info-resource ).
     result = ls_info-base && `#` && substring( val = lv_pointer off = strlen( lv_root ) ).
 
   ENDMETHOD.
 
   METHOD apply.
 
-    sub = eval( VALUE #( doc  = at-doc
-                         node = node
-                         inst = inst
-                         path = path ) ).
+    DATA temp16 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
+    CLEAR temp16.
+    temp16-doc = at-doc.
+    temp16-node = node.
+    temp16-inst = inst.
+    temp16-path = path.
+    sub = eval( temp16 ).
     IF sub-valid = abap_false.
       eval-valid = abap_false.
       INSERT LINES OF sub-t_error INTO TABLE eval-t_error.
@@ -546,10 +614,12 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
   METHOD merge.
 
     " one by one: INSERT LINES OF a name the table has already dumps
-    LOOP AT from-t_prop INTO DATA(lv_name).
+    DATA lv_name LIKE LINE OF from-t_prop.
+    DATA lv_item LIKE LINE OF from-t_item.
+    LOOP AT from-t_prop INTO lv_name.
       INSERT lv_name INTO TABLE eval-t_prop.
     ENDLOOP.
-    LOOP AT from-t_item INTO DATA(lv_item).
+    LOOP AT from-t_item INTO lv_item.
       INSERT lv_item INTO TABLE eval-t_item.
     ENDLOOP.
     IF from-all_items = abap_true.
@@ -560,11 +630,29 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
   METHOD name_matches.
 
-    DATA(lv_pattern) = mt_doc[ at-doc ]->mt_node[ pattern ]-member_name.
+    DATA lv_pattern TYPE zabaputil_cl_util_jsch_json=>ty_s_node-member_name.
+    FIELD-SYMBOLS <temp19> LIKE LINE OF mt_doc.
+    DATA temp20 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp1> LIKE LINE OF <temp19>->mt_node.
+    DATA temp2 LIKE sy-tabix.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_jsch_error.
+    temp20 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp19>.
+    sy-tabix = temp20.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp2 = sy-tabix.
+    READ TABLE <temp19>->mt_node INDEX pattern ASSIGNING <temp1>.
+    sy-tabix = temp2.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lv_pattern = <temp1>-member_name.
     TRY.
         result = zabaputil_cl_util_jsch_regex=>search( pattern = lv_pattern
                                                        text    = name ).
-      CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+      CATCH zabaputil_cx_util_jsch_error INTO lx_error.
         fail_schema( at      = at
                      id      = pattern
                      message = |the pattern cannot be evaluated: { lx_error->get_text( ) }| ).
@@ -577,21 +665,54 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA lv_matched TYPE abap_bool.
     DATA lv_sub TYPE i.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(lv_properties) = keyword( at   = at
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp21> LIKE LINE OF mt_doc.
+    DATA temp22 LIKE sy-tabix.
+    DATA lv_properties TYPE i.
+    DATA lv_patterns TYPE i.
+    DATA lv_additional TYPE i.
+    DATA lv_names TYPE i.
+    DATA temp17 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+    DATA lv_member LIKE LINE OF temp17.
+      DATA lv_name TYPE zabaputil_cl_util_jsch_json=>ty_s_node-member_name.
+      FIELD-SYMBOLS <temp23> LIKE LINE OF mo_inst->mt_node.
+      DATA temp24 LIKE sy-tabix.
+        DATA temp18 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+        DATA lv_pattern LIKE LINE OF temp18.
+            FIELD-SYMBOLS <temp19> LIKE LINE OF lo_doc->mt_node.
+            DATA temp20 LIKE sy-tabix.
+        DATA lo_keep LIKE mo_inst.
+        DATA temp21 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
+        DATA ls_name TYPE zabaputil_cl_util_jsch_val=>ty_s_eval.
+          DATA ls_error LIKE LINE OF ls_name-t_error.
+    temp22 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp21>.
+    sy-tabix = temp22.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp21>.
+    lv_properties = keyword( at   = at
                                    name = `properties` ).
-    DATA(lv_patterns) = keyword( at   = at
+    lv_patterns = keyword( at   = at
                                  name = `patternProperties` ).
-    DATA(lv_additional) = keyword( at   = at
+    lv_additional = keyword( at   = at
                                    name = `additionalProperties` ).
-    DATA(lv_names) = keyword( at   = at
+    lv_names = keyword( at   = at
                               name = `propertyNames` ).
     IF lv_properties = 0 AND lv_patterns = 0 AND lv_additional = 0 AND lv_names = 0.
       RETURN.
     ENDIF.
 
-    LOOP AT mo_inst->children( at-inst ) INTO DATA(lv_member).
-      DATA(lv_name) = mo_inst->mt_node[ lv_member ]-member_name.
+    temp17 = mo_inst->children( at-inst ).
+    LOOP AT temp17 INTO lv_member.
+      temp24 = sy-tabix.
+      READ TABLE mo_inst->mt_node INDEX lv_member ASSIGNING <temp23>.
+      sy-tabix = temp24.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      lv_name = <temp23>-member_name.
       lv_matched = abap_false.
 
       IF lv_properties <> 0.
@@ -609,16 +730,23 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
       ENDIF.
 
       IF lv_patterns <> 0.
-        LOOP AT lo_doc->children( lv_patterns ) INTO DATA(lv_pattern).
+        temp18 = lo_doc->children( lv_patterns ).
+        LOOP AT temp18 INTO lv_pattern.
           IF name_matches( at      = at
                            pattern = lv_pattern
                            name    = lv_name ) = abap_true.
             lv_matched = abap_true.
             INSERT lv_name INTO TABLE eval-t_prop.
+            temp20 = sy-tabix.
+            READ TABLE lo_doc->mt_node INDEX lv_pattern ASSIGNING <temp19>.
+            sy-tabix = temp20.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
             apply( EXPORTING at   = at
                              node = lv_pattern
                              inst = lv_member
-                             path = |{ at-path }/patternProperties/{ token( lo_doc->mt_node[ lv_pattern ]-member_name ) }|
+                             path = |{ at-path }/patternProperties/{ token( <temp19>-member_name ) }|
                    CHANGING  eval = eval ).
           ENDIF.
         ENDLOOP.
@@ -636,16 +764,18 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
       IF lv_names <> 0.
         " the name as a string of its own: a document of one value, the
         " errors placed at the member
-        DATA(lo_keep) = mo_inst.
+        lo_keep = mo_inst.
         mo_inst = zabaputil_cl_util_jsch_json=>parse( zabaputil_cl_util_jsch_json=>escape( lv_name ) ).
-        DATA(ls_name) = eval( VALUE #( doc  = at-doc
-                                       node = lv_names
-                                       inst = 1
-                                       path = |{ at-path }/propertyNames| ) ).
+        CLEAR temp21.
+        temp21-doc = at-doc.
+        temp21-node = lv_names.
+        temp21-inst = 1.
+        temp21-path = |{ at-path }/propertyNames|.
+        ls_name = eval( temp21 ).
         mo_inst = lo_keep.
         IF ls_name-valid = abap_false.
           eval-valid = abap_false.
-          LOOP AT ls_name-t_error INTO DATA(ls_error).
+          LOOP AT ls_name-t_error INTO ls_error.
             ls_error-instance_location = mo_inst->pointer( lv_member ).
             ls_error-message = |property name { zabaputil_cl_util_jsch_json=>escape( lv_name ) }: { ls_error-message }|.
             INSERT ls_error INTO TABLE eval-t_error.
@@ -664,22 +794,49 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA lv_max TYPE i VALUE -1.
     DATA ls_item TYPE ty_s_eval.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(lt_item) = mo_inst->children( at-inst ).
-    DATA(lv_prefix) = keyword( at   = at
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp25> LIKE LINE OF mt_doc.
+    DATA temp26 LIKE sy-tabix.
+    DATA lt_item TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+    DATA lv_prefix TYPE i.
+    DATA lv_items TYPE i.
+    DATA lv_contains TYPE i.
+    DATA lt_prefix TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+    DATA lv_item LIKE LINE OF lt_item.
+        FIELD-SYMBOLS <temp22> LIKE LINE OF lt_prefix.
+        DATA temp23 LIKE sy-tabix.
+      DATA temp24 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
+    DATA lv_min_id TYPE i.
+    DATA lv_max_id TYPE i.
+      DATA temp25 TYPE string.
+    temp26 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp25>.
+    sy-tabix = temp26.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp25>.
+    lt_item = mo_inst->children( at-inst ).
+    lv_prefix = keyword( at   = at
                                name = `prefixItems` ).
-    DATA(lv_items) = keyword( at   = at
+    lv_items = keyword( at   = at
                               name = `items` ).
-    DATA(lv_contains) = keyword( at   = at
+    lv_contains = keyword( at   = at
                                  name = `contains` ).
 
-    DATA(lt_prefix) = lo_doc->children( lv_prefix ).
-    LOOP AT lt_item INTO DATA(lv_item).
+    lt_prefix = lo_doc->children( lv_prefix ).
+    LOOP AT lt_item INTO lv_item.
       lv_position = sy-tabix - 1.
       IF lv_position < lines( lt_prefix ).
         INSERT lv_position INTO TABLE eval-t_item.
+        temp23 = sy-tabix.
+        READ TABLE lt_prefix INDEX lv_position + 1 ASSIGNING <temp22>.
+        sy-tabix = temp23.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
         apply( EXPORTING at   = at
-                         node = lt_prefix[ lv_position + 1 ]
+                         node = <temp22>
                          inst = lv_item
                          path = |{ at-path }/prefixItems/{ lv_position }|
                CHANGING  eval = eval ).
@@ -702,23 +859,25 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     " contains: how many items match - the items that do not are no error
     LOOP AT lt_item INTO lv_item.
       lv_position = sy-tabix - 1.
-      ls_item = eval( VALUE #( doc  = at-doc
-                               node = lv_contains
-                               inst = lv_item
-                               path = |{ at-path }/contains| ) ).
+      CLEAR temp24.
+      temp24-doc = at-doc.
+      temp24-node = lv_contains.
+      temp24-inst = lv_item.
+      temp24-path = |{ at-path }/contains|.
+      ls_item = eval( temp24 ).
       IF ls_item-valid = abap_true.
         lv_count = lv_count + 1.
         INSERT lv_position INTO TABLE eval-t_item.
       ENDIF.
     ENDLOOP.
 
-    DATA(lv_min_id) = keyword( at   = at
+    lv_min_id = keyword( at   = at
                                name = `minContains` ).
     IF lv_min_id <> 0.
       lv_min = schema_count( at = at
                              id = lv_min_id ).
     ENDIF.
-    DATA(lv_max_id) = keyword( at   = at
+    lv_max_id = keyword( at   = at
                                name = `maxContains` ).
     IF lv_max_id <> 0.
       lv_max = schema_count( at = at
@@ -726,8 +885,13 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     ENDIF.
 
     IF lv_count < lv_min.
+      IF lv_min_id <> 0.
+        temp25 = `minContains`.
+      ELSE.
+        temp25 = `contains`.
+      ENDIF.
       add_error( EXPORTING at      = at
-                           keyword = COND #( WHEN lv_min_id <> 0 THEN `minContains` ELSE `contains` )
+                           keyword = temp25
                            message = |{ lv_count } items match contains, fewer than { lv_min }|
                  CHANGING  eval    = eval ).
     ENDIF.
@@ -748,12 +912,32 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA ls_one TYPE ty_s_eval.
     DATA lt_valid TYPE string_table.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp27> LIKE LINE OF mt_doc.
+    DATA temp33 LIKE sy-tabix.
+    DATA lv_id TYPE i.
+      DATA temp26 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+      DATA lv_sub LIKE LINE OF temp26.
+      DATA temp27 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+        DATA temp28 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
+      DATA temp29 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+        DATA lv_index TYPE i.
+        DATA temp30 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
+          DATA temp31 LIKE LINE OF lt_valid.
+      DATA temp32 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
+    temp33 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp27>.
+    sy-tabix = temp33.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp27>.
 
-    DATA(lv_id) = keyword( at   = at
+    lv_id = keyword( at   = at
                            name = `allOf` ).
     IF lv_id <> 0.
-      LOOP AT lo_doc->children( lv_id ) INTO DATA(lv_sub).
+      temp26 = lo_doc->children( lv_id ).
+      LOOP AT temp26 INTO lv_sub.
         apply( EXPORTING at   = at
                          node = lv_sub
                          inst = at-inst
@@ -773,11 +957,14 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                      name = `anyOf` ).
     IF lv_id <> 0.
       CLEAR: lv_valid, lt_error.
-      LOOP AT lo_doc->children( lv_id ) INTO lv_sub.
-        ls_sub = eval( VALUE #( doc  = at-doc
-                                node = lv_sub
-                                inst = at-inst
-                                path = |{ at-path }/anyOf/{ sy-tabix - 1 }| ) ).
+      temp27 = lo_doc->children( lv_id ).
+      LOOP AT temp27 INTO lv_sub.
+        CLEAR temp28.
+        temp28-doc = at-doc.
+        temp28-node = lv_sub.
+        temp28-inst = at-inst.
+        temp28-path = |{ at-path }/anyOf/{ sy-tabix - 1 }|.
+        ls_sub = eval( temp28 ).
         IF ls_sub-valid = abap_true.
           lv_valid = lv_valid + 1.
           merge( EXPORTING from = ls_sub
@@ -799,17 +986,21 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                      name = `oneOf` ).
     IF lv_id <> 0.
       CLEAR: lv_valid, lt_error, lt_valid.
-      LOOP AT lo_doc->children( lv_id ) INTO lv_sub.
+      temp29 = lo_doc->children( lv_id ).
+      LOOP AT temp29 INTO lv_sub.
         " sy-tabix is taken before the evaluation, which loops itself
-        DATA(lv_index) = sy-tabix - 1.
-        ls_sub = eval( VALUE #( doc  = at-doc
-                                node = lv_sub
-                                inst = at-inst
-                                path = |{ at-path }/oneOf/{ lv_index }| ) ).
+        lv_index = sy-tabix - 1.
+        CLEAR temp30.
+        temp30-doc = at-doc.
+        temp30-node = lv_sub.
+        temp30-inst = at-inst.
+        temp30-path = |{ at-path }/oneOf/{ lv_index }|.
+        ls_sub = eval( temp30 ).
         IF ls_sub-valid = abap_true.
           lv_valid = lv_valid + 1.
           ls_one = ls_sub.
-          INSERT |{ lv_index }| INTO TABLE lt_valid.
+          temp31 = |{ lv_index }|.
+          INSERT temp31 INTO TABLE lt_valid.
         ELSE.
           INSERT LINES OF ls_sub-t_error INTO TABLE lt_error.
         ENDIF.
@@ -834,10 +1025,12 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     lv_id = keyword( at   = at
                      name = `not` ).
     IF lv_id <> 0.
-      ls_sub = eval( VALUE #( doc  = at-doc
-                              node = lv_id
-                              inst = at-inst
-                              path = |{ at-path }/not| ) ).
+      CLEAR temp32.
+      temp32-doc = at-doc.
+      temp32-node = lv_id.
+      temp32-inst = at-inst.
+      temp32-path = |{ at-path }/not|.
+      ls_sub = eval( temp32 ).
       IF ls_sub-valid = abap_true.
         add_error( EXPORTING at      = at
                              keyword = `not`
@@ -852,21 +1045,28 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
     DATA ls_sub TYPE ty_s_eval.
 
-    DATA(lv_if) = keyword( at   = at
+    DATA lv_if TYPE i.
+    DATA temp33 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
+    DATA ls_if TYPE zabaputil_cl_util_jsch_val=>ty_s_eval.
+      DATA lv_then TYPE i.
+      DATA lv_else TYPE i.
+    lv_if = keyword( at   = at
                            name = `if` ).
     IF lv_if = 0.
       RETURN.
     ENDIF.
 
     " the outcome of if is no error of its own - it picks then or else
-    DATA(ls_if) = eval( VALUE #( doc  = at-doc
-                                 node = lv_if
-                                 inst = at-inst
-                                 path = |{ at-path }/if| ) ).
+    CLEAR temp33.
+    temp33-doc = at-doc.
+    temp33-node = lv_if.
+    temp33-inst = at-inst.
+    temp33-path = |{ at-path }/if|.
+    ls_if = eval( temp33 ).
     IF ls_if-valid = abap_true.
       merge( EXPORTING from = ls_if
              CHANGING  eval = eval ).
-      DATA(lv_then) = keyword( at   = at
+      lv_then = keyword( at   = at
                                name = `then` ).
       IF lv_then <> 0.
         apply( EXPORTING at   = at
@@ -877,7 +1077,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                CHANGING  eval = eval ).
       ENDIF.
     ELSE.
-      DATA(lv_else) = keyword( at   = at
+      lv_else = keyword( at   = at
                                name = `else` ).
       IF lv_else <> 0.
         apply( EXPORTING at   = at
@@ -898,29 +1098,52 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
   METHOD info.
 
     DATA lv_node TYPE i.
+      FIELD-SYMBOLS <ls_info> TYPE zabaputil_cl_util_jsch_val=>ty_s_info.
+      FIELD-SYMBOLS <temp34> LIKE LINE OF mt_doc.
+      DATA temp35 LIKE sy-tabix.
+      FIELD-SYMBOLS <temp35> LIKE LINE OF <temp34>->mt_node.
+      DATA temp36 LIKE sy-tabix.
 
     lv_node = node.
     WHILE lv_node > 0.
-      ASSIGN mt_info[ doc = doc node = lv_node ] TO FIELD-SYMBOL(<ls_info>).
+      READ TABLE mt_info WITH KEY doc = doc node = lv_node ASSIGNING <ls_info>.
       IF sy-subrc = 0.
         result = <ls_info>.
         result-node = node.
         RETURN.
       ENDIF.
-      lv_node = mt_doc[ doc ]->mt_node[ lv_node ]-parent.
+      temp35 = sy-tabix.
+      READ TABLE mt_doc INDEX doc ASSIGNING <temp34>.
+      sy-tabix = temp35.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      temp36 = sy-tabix.
+      READ TABLE <temp34>->mt_node INDEX lv_node ASSIGNING <temp35>.
+      sy-tabix = temp36.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      lv_node = <temp35>-parent.
     ENDWHILE.
-    result = VALUE #( doc      = doc
-                      node     = node
-                      resource = 1 ).
+    CLEAR result.
+    result-doc = doc.
+    result-node = node.
+    result-resource = 1.
 
   ENDMETHOD.
 
   METHOD lookup.
 
-    DATA(lv_resource) = zabaputil_cl_util_jsch_uri=>without_fragment( uri ).
-    DATA(lv_fragment) = zabaputil_cl_util_jsch_uri=>fragment( uri ).
+    DATA lv_resource TYPE string.
+    DATA lv_fragment TYPE string.
+    FIELD-SYMBOLS <ls_resource> TYPE zabaputil_cl_util_jsch_val=>ty_s_resource.
+      FIELD-SYMBOLS <temp36> LIKE LINE OF mt_doc.
+      DATA temp37 LIKE sy-tabix.
+    lv_resource = zabaputil_cl_util_jsch_uri=>without_fragment( uri ).
+    lv_fragment = zabaputil_cl_util_jsch_uri=>fragment( uri ).
 
-    ASSIGN mt_resource[ uri = lv_resource ] TO FIELD-SYMBOL(<ls_resource>).
+    READ TABLE mt_resource WITH KEY uri = lv_resource ASSIGNING <ls_resource>.
     IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE zabaputil_cx_util_jsch_error
         EXPORTING
@@ -932,7 +1155,13 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     IF lv_fragment IS INITIAL.
       result-node = <ls_resource>-node.
     ELSEIF substring( val = lv_fragment len = 1 ) = `/`.
-      result-node = mt_doc[ result-doc ]->resolve( pointer = lv_fragment
+      temp37 = sy-tabix.
+      READ TABLE mt_doc INDEX result-doc ASSIGNING <temp36>.
+      sy-tabix = temp37.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      result-node = <temp36>->resolve( pointer = lv_fragment
                                                    from    = <ls_resource>-node ).
     ENDIF.
     IF result-node = 0.
@@ -948,8 +1177,21 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
     DATA ls_sub TYPE ty_s_eval.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(lv_ref) = keyword( at   = at
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp37> LIKE LINE OF mt_doc.
+    DATA temp39 LIKE sy-tabix.
+    DATA lv_ref TYPE i.
+    DATA lv_uri TYPE string.
+    DATA ls_target TYPE zabaputil_cl_util_jsch_val=>ty_s_active.
+        DATA temp38 TYPE zabaputil_cl_util_jsch_val=>ty_s_at.
+    temp39 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp37>.
+    sy-tabix = temp39.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp37>.
+    lv_ref = keyword( at   = at
                             name = `$ref` ).
     IF lv_ref = 0.
       RETURN.
@@ -961,10 +1203,10 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     ENDIF.
 
     " the reference against the base URI of the schema it is in
-    DATA(lv_uri) = zabaputil_cl_util_jsch_uri=>resolve( base      = info( doc  = at-doc
+    lv_uri = zabaputil_cl_util_jsch_uri=>resolve( base      = info( doc  = at-doc
                                                                            node = at-node )-base
                                                         reference = lo_doc->value( lv_ref ) ).
-    DATA(ls_target) = lookup( at  = at
+    ls_target = lookup( at  = at
                               uri = lv_uri ).
     ls_target-inst = at-inst.
 
@@ -975,10 +1217,12 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
           val = |The reference { lv_uri } loops without consuming the document|.
     ENDIF.
     TRY.
-        ls_sub = eval( VALUE #( doc  = ls_target-doc
-                                node = ls_target-node
-                                inst = at-inst
-                                path = |{ at-path }/$ref| ) ).
+        CLEAR temp38.
+        temp38-doc = ls_target-doc.
+        temp38-node = ls_target-node.
+        temp38-inst = at-inst.
+        temp38-path = |{ at-path }/$ref|.
+        ls_sub = eval( temp38 ).
       CLEANUP.
         DELETE TABLE mt_active FROM ls_target.
     ENDTRY.
@@ -996,7 +1240,15 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
   METHOD keyword.
 
-    result = mt_doc[ at-doc ]->member( id          = at-node
+    FIELD-SYMBOLS <temp39> LIKE LINE OF mt_doc.
+    DATA temp40 LIKE sy-tabix.
+    temp40 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp39>.
+    sy-tabix = temp40.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    result = <temp39>->member( id          = at-node
                                        member_name = name ).
 
   ENDMETHOD.
@@ -1012,18 +1264,35 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
   METHOD schema_number.
 
-    IF mt_doc[ at-doc ]->kind( id ) <> zabaputil_cl_util_jsch_json=>c_kind-number.
+    FIELD-SYMBOLS <temp41> LIKE LINE OF mt_doc.
+    DATA temp42 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp43> LIKE LINE OF mt_doc.
+    DATA temp44 LIKE sy-tabix.
+    temp42 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp41>.
+    sy-tabix = temp42.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    IF <temp41>->kind( id ) <> zabaputil_cl_util_jsch_json=>c_kind-number.
       fail_schema( at      = at
                    id      = id
                    message = `a number is expected` ).
     ENDIF.
-    result = zabaputil_cl_util_jsch_num=>normalize( mt_doc[ at-doc ]->value( id ) ).
+    temp44 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp43>.
+    sy-tabix = temp44.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    result = zabaputil_cl_util_jsch_num=>normalize( <temp43>->value( id ) ).
 
   ENDMETHOD.
 
   METHOD schema_count.
 
-    DATA(ls_num) = schema_number( at = at
+    DATA ls_num TYPE zabaputil_cl_util_jsch_num=>ty_s_num.
+    ls_num = schema_number( at = at
                                   id = id ).
     IF ls_num-neg = abap_true OR zabaputil_cl_util_jsch_num=>is_integer( ls_num ) = abap_false.
       fail_schema( at      = at
@@ -1062,18 +1331,33 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
   METHOD canonical.
 
     DATA lt_member TYPE string_table.
+        DATA temp45 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+        DATA lv_child LIKE LINE OF temp45.
+          FIELD-SYMBOLS <temp46> LIKE LINE OF doc->mt_node.
+          DATA temp47 LIKE sy-tabix.
+          DATA temp40 LIKE LINE OF lt_member.
+        DATA temp48 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
 
     CASE doc->kind( id ).
       WHEN zabaputil_cl_util_jsch_json=>c_kind-object.
-        LOOP AT doc->children( id ) INTO DATA(lv_child).
-          INSERT zabaputil_cl_util_jsch_json=>escape( doc->mt_node[ lv_child ]-member_name ) && `:`
-                 && canonical( doc = doc
-                               id  = lv_child ) INTO TABLE lt_member.
+        temp45 = doc->children( id ).
+        LOOP AT temp45 INTO lv_child.
+          temp47 = sy-tabix.
+          READ TABLE doc->mt_node INDEX lv_child ASSIGNING <temp46>.
+          sy-tabix = temp47.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          temp40 = zabaputil_cl_util_jsch_json=>escape( <temp46>-member_name ) && `:`
+&& canonical( doc = doc
+id = lv_child ).
+          INSERT temp40 INTO TABLE lt_member.
         ENDLOOP.
         SORT lt_member.
         result = `{` && concat_lines_of( table = lt_member sep = `,` ) && `}`.
       WHEN zabaputil_cl_util_jsch_json=>c_kind-array.
-        LOOP AT doc->children( id ) INTO lv_child.
+        temp48 = doc->children( id ).
+        LOOP AT temp48 INTO lv_child.
           INSERT canonical( doc = doc
                             id  = lv_child ) INTO TABLE lt_member.
         ENDLOOP.
@@ -1091,8 +1375,22 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA lt_type TYPE string_table.
     DATA lv_ok TYPE abap_bool.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(lv_type) = keyword( at   = at
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp41> LIKE LINE OF mt_doc.
+    DATA temp42 LIKE sy-tabix.
+    DATA lv_type TYPE i.
+        DATA temp49 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+        DATA lv_item LIKE LINE OF temp49.
+    DATA lv_kind TYPE string.
+    DATA lv_name LIKE LINE OF lt_type.
+    temp42 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp41>.
+    sy-tabix = temp42.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp41>.
+    lv_type = keyword( at   = at
                              name = `type` ).
     IF lv_type = 0.
       RETURN.
@@ -1102,7 +1400,8 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
       WHEN zabaputil_cl_util_jsch_json=>c_kind-string.
         INSERT lo_doc->value( lv_type ) INTO TABLE lt_type.
       WHEN zabaputil_cl_util_jsch_json=>c_kind-array.
-        LOOP AT lo_doc->children( lv_type ) INTO DATA(lv_item).
+        temp49 = lo_doc->children( lv_type ).
+        LOOP AT temp49 INTO lv_item.
           INSERT lo_doc->value( lv_item ) INTO TABLE lt_type.
         ENDLOOP.
       WHEN OTHERS.
@@ -1111,8 +1410,8 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                      message = `type is a string or an array of strings` ).
     ENDCASE.
 
-    DATA(lv_kind) = mo_inst->kind( at-inst ).
-    LOOP AT lt_type INTO DATA(lv_name).
+    lv_kind = mo_inst->kind( at-inst ).
+    LOOP AT lt_type INTO lv_name.
       IF lv_name = lv_kind.
         lv_ok = abap_true.
       ELSEIF lv_name = `integer` AND lv_kind = zabaputil_cl_util_jsch_json=>c_kind-number.
@@ -1135,10 +1434,23 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
     DATA lv_value TYPE string.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(lv_const) = keyword( at   = at
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp43> LIKE LINE OF mt_doc.
+    DATA temp44 LIKE sy-tabix.
+    DATA lv_const TYPE i.
+    DATA lv_enum TYPE i.
+      DATA temp50 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+      DATA lv_item LIKE LINE OF temp50.
+    temp44 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp43>.
+    sy-tabix = temp44.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp43>.
+    lv_const = keyword( at   = at
                               name = `const` ).
-    DATA(lv_enum) = keyword( at   = at
+    lv_enum = keyword( at   = at
                              name = `enum` ).
     IF lv_const = 0 AND lv_enum = 0.
       RETURN.
@@ -1160,7 +1472,8 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                      id      = lv_enum
                      message = `enum is an array` ).
       ENDIF.
-      LOOP AT lo_doc->children( lv_enum ) INTO DATA(lv_item).
+      temp50 = lo_doc->children( lv_enum ).
+      LOOP AT temp50 INTO lv_item.
         IF lv_value = canonical( doc = lo_doc
                                  id  = lv_item ).
           RETURN.
@@ -1179,14 +1492,26 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA lv_id TYPE i.
     DATA lv_cmp TYPE i.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(ls_value) = zabaputil_cl_util_jsch_num=>normalize( mo_inst->value( at-inst ) ).
-    DATA(lv_text) = mo_inst->value( at-inst ).
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp45> LIKE LINE OF mt_doc.
+    DATA temp46 LIKE sy-tabix.
+    DATA ls_value TYPE zabaputil_cl_util_jsch_num=>ty_s_num.
+    DATA lv_text TYPE string.
+      DATA ls_divisor TYPE zabaputil_cl_util_jsch_num=>ty_s_num.
+    temp46 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp45>.
+    sy-tabix = temp46.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp45>.
+    ls_value = zabaputil_cl_util_jsch_num=>normalize( mo_inst->value( at-inst ) ).
+    lv_text = mo_inst->value( at-inst ).
 
     lv_id = keyword( at   = at
                      name = `multipleOf` ).
     IF lv_id <> 0.
-      DATA(ls_divisor) = schema_number( at = at
+      ls_divisor = schema_number( at = at
                                         id = lv_id ).
       IF ls_divisor-neg = abap_true OR ls_divisor-digits IS INITIAL.
         fail_schema( at      = at
@@ -1265,13 +1590,25 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA lv_id TYPE i.
     DATA lv_found TYPE abap_bool.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(lv_value) = mo_inst->value( at-inst ).
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp47> LIKE LINE OF mt_doc.
+    DATA temp48 LIKE sy-tabix.
+    DATA lv_value TYPE string.
+      DATA lv_length TYPE i.
+          DATA lx_error TYPE REF TO zabaputil_cx_util_jsch_error.
+    temp48 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp47>.
+    sy-tabix = temp48.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp47>.
+    lv_value = mo_inst->value( at-inst ).
 
     lv_id = keyword( at   = at
                      name = `maxLength` ).
     IF lv_id <> 0.
-      DATA(lv_length) = code_points( lv_value ).
+      lv_length = code_points( lv_value ).
       IF lv_length > schema_count( at = at
                                    id = lv_id ).
         add_error( EXPORTING at      = at
@@ -1313,7 +1650,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                                  message = |does not match the pattern { lo_doc->value( lv_id ) }|
                        CHANGING  eval    = eval ).
           ENDIF.
-        CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+        CATCH zabaputil_cx_util_jsch_error INTO lx_error.
           add_error( EXPORTING at      = at
                                keyword = `pattern`
                                message = |the pattern cannot be evaluated: { lx_error->get_text( ) }|
@@ -1328,8 +1665,19 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     DATA lv_id TYPE i.
     DATA lt_seen TYPE ty_t_name.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(lt_item) = mo_inst->children( at-inst ).
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp49> LIKE LINE OF mt_doc.
+    DATA temp50 LIKE sy-tabix.
+    DATA lt_item TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+      DATA lv_item LIKE LINE OF lt_item.
+    temp50 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp49>.
+    sy-tabix = temp50.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp49>.
+    lt_item = mo_inst->children( at-inst ).
 
     lv_id = keyword( at   = at
                      name = `maxItems` ).
@@ -1354,7 +1702,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
     lv_id = keyword( at   = at
                      name = `uniqueItems` ).
     IF lv_id <> 0 AND lo_doc->value( lv_id ) = `true`.
-      LOOP AT lt_item INTO DATA(lv_item).
+      LOOP AT lt_item INTO lv_item.
         INSERT canonical( doc = mo_inst
                           id  = lv_item ) INTO TABLE lt_seen.
         IF sy-subrc <> 0.
@@ -1373,8 +1721,20 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
     DATA lv_id TYPE i.
 
-    DATA(lo_doc) = mt_doc[ at-doc ].
-    DATA(lv_count) = lines( mo_inst->children( at-inst ) ).
+    DATA lo_doc LIKE LINE OF mt_doc.
+    FIELD-SYMBOLS <temp51> LIKE LINE OF mt_doc.
+    DATA temp52 LIKE sy-tabix.
+    DATA lv_count TYPE i.
+      DATA temp51 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+      DATA lv_name LIKE LINE OF temp51.
+    temp52 = sy-tabix.
+    READ TABLE mt_doc INDEX at-doc ASSIGNING <temp51>.
+    sy-tabix = temp52.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lo_doc = <temp51>.
+    lv_count = lines( mo_inst->children( at-inst ) ).
 
     lv_id = keyword( at   = at
                      name = `maxProperties` ).
@@ -1404,7 +1764,8 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                      id      = lv_id
                      message = `required is an array of strings` ).
       ENDIF.
-      LOOP AT lo_doc->children( lv_id ) INTO DATA(lv_name).
+      temp51 = lo_doc->children( lv_id ).
+      LOOP AT temp51 INTO lv_name.
         IF mo_inst->member( id          = at-inst
                             member_name = lo_doc->value( lv_name ) ) = 0.
           add_error( EXPORTING at      = at

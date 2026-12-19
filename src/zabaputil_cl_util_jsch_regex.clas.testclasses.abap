@@ -126,6 +126,7 @@ CLASS ltcl_regex IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD search_classes.
+    DATA temp1 TYPE string.
 
     cl_abap_unit_assert=>assert_true( found( pattern = `^\d+$`
                                              text    = `0123` ) ).
@@ -133,8 +134,9 @@ CLASS ltcl_regex IMPLEMENTATION.
                                               text    = `12a` ) ).
     cl_abap_unit_assert=>assert_true( found( pattern = `^\s$`
                                              text    = zabaputil_cl_util_jsch_json=>char_by_code_point( 160 ) ) ).
+    temp1 = zabaputil_cl_util_jsch_context=>cv_char_util_newline.
     cl_abap_unit_assert=>assert_false( found( pattern = `^.$`
-                                              text    = CONV #( zabaputil_cl_util_jsch_context=>cv_char_util_newline ) ) ).
+                                              text    = temp1 ) ).
     cl_abap_unit_assert=>assert_true( found( pattern = `^\w+@\w+\.com$`
                                              text    = `info@example.com` ) ).
     cl_abap_unit_assert=>assert_true( found( pattern = `^DE[0-9]{9}$`
