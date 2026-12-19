@@ -458,7 +458,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
         IF lo_doc->value( at-node ) = `false`.
           add_error( EXPORTING at      = at
                                keyword = ``
-                               message = `The schema false allows no value`
+                               message = `the schema false allows no value`
                      CHANGING  eval    = result ).
         ENDIF.
         RETURN.
