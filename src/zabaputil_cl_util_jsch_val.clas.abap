@@ -54,7 +54,7 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
         VALUE(result) TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
 
     "! The schema resources found, by their URI. Never raises.
-    "! @parameter result | the resources; the root under its base URI, empty without $id
+    "! @parameter result | the resources; the root always under the empty URI and, with a $id, under that too
     METHODS resources
       RETURNING
         VALUE(result) TYPE ty_t_resource.
