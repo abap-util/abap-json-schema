@@ -337,8 +337,6 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
   METHOD constructor.
 
-    DATA lv_base TYPE string.
-
     INSERT schema INTO TABLE mt_doc.
     DATA(lv_kind) = schema->kind( 1 ).
     IF lv_kind <> zabaputil_cl_util_jsch_json=>c_kind-object AND lv_kind <> zabaputil_cl_util_jsch_json=>c_kind-boolean.
@@ -369,7 +367,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                     node = 1 ) INTO TABLE mt_resource.
     index( doc      = 1
            node     = 1
-           base     = lv_base
+           base     = ``
            resource = 1 ).
 
   ENDMETHOD.
