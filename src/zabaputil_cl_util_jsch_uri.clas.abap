@@ -43,7 +43,8 @@ CLASS zabaputil_cl_util_jsch_uri DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! The fragment of a URI, percent-decoded. Never raises.
+    "! The fragment of a URI, percent-decoded.
+    "! Raises zabaputil_cx_util_jsch_error as percent_decode( ) does.
     "! @parameter uri    | the URI: https://example.com/a.json#/$defs/b%20c
     "! @parameter result | /$defs/b c; empty when there is none
     CLASS-METHODS fragment
@@ -62,7 +63,9 @@ CLASS zabaputil_cl_util_jsch_uri DEFINITION
         VALUE(result) TYPE ty_s_parts.
 
     "! A text with every %XX replaced by the character of its UTF-8 bytes.
-    "! A % that is not followed by two hexadecimal digits stays. Never raises.
+    "! A % that is not followed by two hexadecimal digits stays.
+    "! Raises zabaputil_cx_util_jsch_error for a run of %XX whose bytes are
+    "! no UTF-8: a%FFb.
     "! @parameter val    | the text: a%20b
     "! @parameter result | a b
     CLASS-METHODS percent_decode
