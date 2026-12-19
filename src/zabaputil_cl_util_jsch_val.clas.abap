@@ -44,7 +44,7 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
     "! Validates a document.
     "! Raises zabaputil_cx_util_jsch_error when the schema cannot be applied:
     "! a $ref without a target, a reference that loops without consuming
-    "! the document.
+    "! the document, a keyword with a value the schema gets wrong.
     "! @parameter instance | the document
     "! @parameter result   | the errors; empty when the document is valid
     METHODS validate
@@ -54,7 +54,7 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
         VALUE(result) TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
 
     "! The schema resources found, by their URI. Never raises.
-    "! @parameter result | the resources; the root under its base URI, empty without $id
+    "! @parameter result | the resources; the root always under the empty URI and, with a $id, under that too
     METHODS resources
       RETURNING
         VALUE(result) TYPE ty_t_resource.
@@ -337,8 +337,6 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
 
   METHOD constructor.
 
-    DATA lv_base TYPE string.
-
     INSERT schema INTO TABLE mt_doc.
     DATA(lv_kind) = schema->kind( 1 ).
     IF lv_kind <> zabaputil_cl_util_jsch_json=>c_kind-object AND lv_kind <> zabaputil_cl_util_jsch_json=>c_kind-boolean.
@@ -369,7 +367,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                     node = 1 ) INTO TABLE mt_resource.
     index( doc      = 1
            node     = 1
-           base     = lv_base
+           base     = ``
            resource = 1 ).
 
   ENDMETHOD.
@@ -458,7 +456,7 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
         IF lo_doc->value( at-node ) = `false`.
           add_error( EXPORTING at      = at
                                keyword = ``
-                               message = `The schema false allows no value`
+                               message = `the schema false allows no value`
                      CHANGING  eval    = result ).
         ENDIF.
         RETURN.
@@ -714,23 +712,22 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
 
-    DATA(lv_id) = keyword( at   = at
-                           name = `minContains` ).
-    IF lv_id <> 0.
+    DATA(lv_min_id) = keyword( at   = at
+                               name = `minContains` ).
+    IF lv_min_id <> 0.
       lv_min = schema_count( at = at
-                             id = lv_id ).
+                             id = lv_min_id ).
     ENDIF.
-    lv_id = keyword( at   = at
-                     name = `maxContains` ).
-    IF lv_id <> 0.
+    DATA(lv_max_id) = keyword( at   = at
+                               name = `maxContains` ).
+    IF lv_max_id <> 0.
       lv_max = schema_count( at = at
-                             id = lv_id ).
+                             id = lv_max_id ).
     ENDIF.
 
     IF lv_count < lv_min.
       add_error( EXPORTING at      = at
-                           keyword = COND #( WHEN keyword( at   = at
-                                                           name = `minContains` ) <> 0 THEN `minContains` ELSE `contains` )
+                           keyword = COND #( WHEN lv_min_id <> 0 THEN `minContains` ELSE `contains` )
                            message = |{ lv_count } items match contains, fewer than { lv_min }|
                  CHANGING  eval    = eval ).
     ENDIF.
@@ -1033,7 +1030,8 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
                    id      = id
                    message = `a non-negative integer is expected` ).
     ENDIF.
-    " beyond 2^31 no string, array or object is that long
+    " ten digits or more: no string, array or object is that long - the
+    " largest i stands for it
     IF strlen( ls_num-digits ) + ls_num-exp > 9.
       result = 2147483647.
       RETURN.

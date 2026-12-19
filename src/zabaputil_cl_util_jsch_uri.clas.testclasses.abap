@@ -6,6 +6,7 @@ CLASS ltcl_uri DEFINITION FINAL
     METHODS rfc_abnormal FOR TESTING.
     METHODS urn FOR TESTING.
     METHODS fragment FOR TESTING.
+    METHODS percent_decode FOR TESTING.
     METHODS parse FOR TESTING.
 
     METHODS assert_resolves
@@ -103,6 +104,24 @@ CLASS ltcl_uri IMPLEMENTATION.
                                         act = zabaputil_cl_util_jsch_uri=>without_fragment( `https://example.com/a.json#foo` ) ).
     cl_abap_unit_assert=>assert_equals( exp = ``
                                         act = zabaputil_cl_util_jsch_uri=>fragment( `https://example.com/a.json` ) ).
+
+  ENDMETHOD.
+
+  METHOD percent_decode.
+
+    cl_abap_unit_assert=>assert_equals( exp = `ACME GmbH`
+                                        act = zabaputil_cl_util_jsch_uri=>percent_decode( `ACME GmbH` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `a b/€`
+                                        act = zabaputil_cl_util_jsch_uri=>percent_decode( `a%20b%2f%E2%82%ac` ) ).
+    " a % without two hexadecimal digits stays
+    cl_abap_unit_assert=>assert_equals( exp = `100%-%4`
+                                        act = zabaputil_cl_util_jsch_uri=>percent_decode( `100%-%4` ) ).
+
+    TRY.
+        zabaputil_cl_util_jsch_uri=>percent_decode( `a%FFb` ).
+        cl_abap_unit_assert=>fail( `bytes that are no UTF-8 were decoded` ).
+      CATCH zabaputil_cx_util_jsch_error.
+    ENDTRY.
 
   ENDMETHOD.
 

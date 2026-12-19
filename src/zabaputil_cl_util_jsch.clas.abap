@@ -36,7 +36,10 @@ CLASS zabaputil_cl_util_jsch DEFINITION
 
     "! Validates a document against the schema.
     "! Raises zabaputil_cx_util_jsch_error for a document that is no JSON and
-    "! when the schema cannot be applied (a $ref without a target).
+    "! when the schema cannot be applied: a $ref without a target or one that
+    "! loops without consuming the document, a keyword with a value the
+    "! schema gets wrong (a negative maxLength, a pattern of
+    "! patternProperties the engine cannot read).
     "! @parameter json   | the document as JSON text
     "! @parameter result | the result: is_valid( ), errors( )
     METHODS validate
