@@ -44,7 +44,7 @@ CLASS zabaputil_cl_util_jsch_val DEFINITION
     "! Validates a document.
     "! Raises zabaputil_cx_util_jsch_error when the schema cannot be applied:
     "! a $ref without a target, a reference that loops without consuming
-    "! the document.
+    "! the document, a keyword with a value the schema gets wrong.
     "! @parameter instance | the document
     "! @parameter result   | the errors; empty when the document is valid
     METHODS validate
