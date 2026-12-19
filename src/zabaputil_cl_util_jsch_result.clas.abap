@@ -17,8 +17,10 @@ CLASS zabaputil_cl_util_jsch_result DEFINITION
         "! JSON Pointer of the keyword along the evaluation path, through
         "! every $ref: /properties/address/$ref/required
         keyword_location          TYPE string,
-        "! The absolute URI of the keyword in the schema resource it is in,
-        "! when the path went through a reference; empty else
+        "! The absolute URI of the keyword: the base URI of the schema
+        "! resource it is in and the JSON Pointer inside it -
+        "! https://example.com/a.json#/$defs/b/required; #/required in a
+        "! schema without $id
         absolute_keyword_location TYPE string,
         "! The keyword that failed: required
         keyword                   TYPE string,

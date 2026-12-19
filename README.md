@@ -25,7 +25,8 @@ which keyword of the schema failed, and a text a person can read.
   number of documents.
 - **Errors with their place**: every error carries the instance location (a JSON Pointer into
   the document), the keyword location (the path through the schema that failed, `$ref`
-  included), the absolute keyword location where a `$ref` was followed, and a message.
+  included), the absolute keyword location (the URI of the keyword in the schema resource it
+  is in), and a message.
 - **Drafts**: 2020-12 first, then 2019-09 and draft-07. The dialect comes from `$schema`; a
   schema without one is read in the dialect the caller names, 2020-12 by default.
 - **References**: `$ref` within the schema, `$defs`, `$id`, `$anchor`, `$dynamicRef`, and
