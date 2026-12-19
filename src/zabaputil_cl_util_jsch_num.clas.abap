@@ -93,7 +93,8 @@ CLASS zabaputil_cl_util_jsch_num DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! The remainder of digits followed by zeros, divided by divisor
+    "! Whether digits followed by zeros leave no remainder when divided by
+    "! divisor
     CLASS-METHODS remainder_is_zero
       IMPORTING
         digits        TYPE string
