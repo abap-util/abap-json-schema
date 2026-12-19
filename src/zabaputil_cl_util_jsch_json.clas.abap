@@ -764,14 +764,14 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
     IF lv_pointer IS INITIAL.
       RETURN.
     ENDIF.
-    IF strlen( lv_pointer ) < 1 OR substring( val = lv_pointer len = 1 ) <> `/`.
+    IF substring( val = lv_pointer len = 1 ) <> `/`.
       result = 0.
       RETURN.
     ENDIF.
 
     SPLIT substring( val = lv_pointer off = 1 ) AT `/` INTO TABLE lt_token.
     " SPLIT drops a last empty token: `/a/` names the member `` of a
-    IF strlen( lv_pointer ) > 0 AND substring( val = lv_pointer off = strlen( lv_pointer ) - 1 ) = `/`.
+    IF substring( val = lv_pointer off = strlen( lv_pointer ) - 1 ) = `/`.
       INSERT `` INTO TABLE lt_token.
     ENDIF.
 
