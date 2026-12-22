@@ -45,7 +45,8 @@ CLASS ltcl_num IMPLEMENTATION.
 
   METHOD normalize.
 
-    DATA(ls_num) = zabaputil_cl_util_jsch_num=>normalize( `-12.50e3` ).
+    DATA ls_num TYPE zabaputil_cl_util_jsch_num=>ty_s_num.
+    ls_num = zabaputil_cl_util_jsch_num=>normalize( `-12.50e3` ).
     cl_abap_unit_assert=>assert_equals( exp = abap_true
                                         act = ls_num-neg ).
     cl_abap_unit_assert=>assert_equals( exp = `125`
@@ -75,8 +76,21 @@ CLASS ltcl_num IMPLEMENTATION.
 
     DATA lt_text TYPE string_table.
 
-    lt_text = VALUE #( ( `` ) ( `-` ) ( `01` ) ( `1.` ) ( `.5` ) ( `1e` ) ( `1e+` ) ( `+1` ) ( `0x10` ) ( `1e1234567890` ) ).
-    LOOP AT lt_text INTO DATA(lv_text).
+    DATA temp1 TYPE string_table.
+    DATA lv_text LIKE LINE OF lt_text.
+    CLEAR temp1.
+    INSERT `` INTO TABLE temp1.
+    INSERT `-` INTO TABLE temp1.
+    INSERT `01` INTO TABLE temp1.
+    INSERT `1.` INTO TABLE temp1.
+    INSERT `.5` INTO TABLE temp1.
+    INSERT `1e` INTO TABLE temp1.
+    INSERT `1e+` INTO TABLE temp1.
+    INSERT `+1` INTO TABLE temp1.
+    INSERT `0x10` INTO TABLE temp1.
+    INSERT `1e1234567890` INTO TABLE temp1.
+    lt_text = temp1.
+    LOOP AT lt_text INTO lv_text.
       TRY.
           zabaputil_cl_util_jsch_num=>normalize( lv_text ).
           cl_abap_unit_assert=>fail( |{ lv_text } was read| ).

@@ -62,14 +62,16 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD errors.
 
-    DATA(lo_val) = NEW zabaputil_cl_util_jsch_val( zabaputil_cl_util_jsch_json=>parse( schema ) ).
+    DATA lo_val TYPE REF TO zabaputil_cl_util_jsch_val.
+    CREATE OBJECT lo_val TYPE zabaputil_cl_util_jsch_val EXPORTING SCHEMA = zabaputil_cl_util_jsch_json=>parse( schema ).
     result = lo_val->validate( zabaputil_cl_util_jsch_json=>parse( json ) ).
 
   ENDMETHOD.
 
   METHOD assert_valid.
 
-    DATA(lt_error) = errors( schema = schema
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    lt_error = errors( schema = schema
                              json   = json ).
     cl_abap_unit_assert=>assert_initial( act = lt_error
                                          msg = |{ json } against { schema }| ).
@@ -78,12 +80,22 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD assert_error.
 
-    DATA(lt_error) = errors( schema = schema
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    DATA ls_error LIKE LINE OF lt_error.
+    FIELD-SYMBOLS <temp1> LIKE LINE OF lt_error.
+    DATA temp2 LIKE sy-tabix.
+    lt_error = errors( schema = schema
                              json   = json ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_error )
                                         msg = |{ json } against { schema }| ).
-    DATA(ls_error) = lt_error[ 1 ].
+    temp2 = sy-tabix.
+    READ TABLE lt_error INDEX 1 ASSIGNING <temp1>.
+    sy-tabix = temp2.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_error = <temp1>.
     cl_abap_unit_assert=>assert_equals( exp = keyword_location
                                         act = ls_error-keyword_location
                                         msg = |{ json } against { schema }| ).
@@ -98,28 +110,54 @@ CLASS ltcl_val IMPLEMENTATION.
 
     " one statement per line: the downport writes the operands of && on
     " one line, longer than the 255 characters 7.02 takes
-    DATA(lv_schema) = `{"$id":"https://example.com/schemas/customer.json",`.
+    DATA lv_schema TYPE string.
+    DATA lo_val TYPE REF TO zabaputil_cl_util_jsch_val.
+    DATA lt_resource TYPE zabaputil_cl_util_jsch_val=>ty_t_resource.
+    FIELD-SYMBOLS <temp1> LIKE LINE OF lt_resource.
+    DATA temp2 LIKE sy-tabix.
+    DATA temp1 TYPE xsdboolean.
+    DATA temp5 LIKE sy-subrc.
+    DATA temp3 TYPE xsdboolean.
+    DATA temp6 LIKE sy-subrc.
+    DATA temp4 TYPE xsdboolean.
+    DATA temp7 LIKE sy-subrc.
+    lv_schema = `{"$id":"https://example.com/schemas/customer.json",`.
     lv_schema = lv_schema && ` "$defs":{"address":{"$id":"address.json",`.
     lv_schema = lv_schema && `                     "properties":{"city":{"$id":"/city.json"}}},`.
     lv_schema = lv_schema && `          "tag":{"$id":"urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed"}}}`.
-    DATA(lo_val) = NEW zabaputil_cl_util_jsch_val( zabaputil_cl_util_jsch_json=>parse( lv_schema ) ).
+    CREATE OBJECT lo_val TYPE zabaputil_cl_util_jsch_val EXPORTING SCHEMA = zabaputil_cl_util_jsch_json=>parse( lv_schema ).
 
-    DATA(lt_resource) = lo_val->resources( ).
+    lt_resource = lo_val->resources( ).
     cl_abap_unit_assert=>assert_equals( exp = 5
                                         act = lines( lt_resource ) ).
+    temp2 = sy-tabix.
+    READ TABLE lt_resource WITH KEY uri = `https://example.com/schemas/customer.json` ASSIGNING <temp1>.
+    sy-tabix = temp2.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 1
-                                        act = lt_resource[ uri = `https://example.com/schemas/customer.json` ]-node ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_resource[ uri = `https://example.com/schemas/address.json` ] ) ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_resource[ uri = `https://example.com/city.json` ] ) ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_resource[ uri = `urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed` ] ) ) ).
+                                        act = <temp1>-node ).
+    READ TABLE lt_resource WITH KEY uri = `https://example.com/schemas/address.json` TRANSPORTING NO FIELDS.
+    temp5 = sy-subrc.
+    temp1 = boolc( temp5 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp1 ).
+    READ TABLE lt_resource WITH KEY uri = `https://example.com/city.json` TRANSPORTING NO FIELDS.
+    temp6 = sy-subrc.
+    temp3 = boolc( temp6 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp3 ).
+    READ TABLE lt_resource WITH KEY uri = `urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed` TRANSPORTING NO FIELDS.
+    temp7 = sy-subrc.
+    temp4 = boolc( temp7 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp4 ).
 
   ENDMETHOD.
 
   METHOD resources_not_in_enum.
 
     " a $id inside enum, const or an unknown keyword is data, no identifier
-    DATA(lo_val) = NEW zabaputil_cl_util_jsch_val( zabaputil_cl_util_jsch_json=>parse(
-      `{"enum":[{"$id":"https://example.com/a.json"}],"x-acme":{"$id":"https://example.com/b.json"}}` ) ).
+    DATA lo_val TYPE REF TO zabaputil_cl_util_jsch_val.
+    CREATE OBJECT lo_val TYPE zabaputil_cl_util_jsch_val EXPORTING SCHEMA = zabaputil_cl_util_jsch_json=>parse( `{"enum":[{"$id":"https://example.com/a.json"}],"x-acme":{"$id":"https://example.com/b.json"}}` ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lo_val->resources( ) ) ).
 
@@ -331,7 +369,8 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD additional_properties.
 
-    DATA(lv_schema) = `{"properties":{"name":{}},"patternProperties":{"^x-":{}},"additionalProperties":false}`.
+    DATA lv_schema TYPE string.
+    lv_schema = `{"properties":{"name":{}},"patternProperties":{"^x-":{}},"additionalProperties":false}`.
     assert_valid( schema = lv_schema
                   json   = `{"name":"ACME GmbH","x-id":1}` ).
     assert_error( schema            = lv_schema
@@ -358,7 +397,8 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD items.
 
-    DATA(lv_schema) = `{"prefixItems":[{"type":"string"},{"type":"number"}],"items":{"type":"boolean"}}`.
+    DATA lv_schema TYPE string.
+    lv_schema = `{"prefixItems":[{"type":"string"},{"type":"number"}],"items":{"type":"boolean"}}`.
     assert_valid( schema = lv_schema
                   json   = `["a",1,true,false]` ).
     assert_valid( schema = lv_schema
@@ -401,7 +441,8 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD all_of.
 
-    DATA(lv_schema) = `{"allOf":[{"type":"string"},{"maxLength":3}]}`.
+    DATA lv_schema TYPE string.
+    lv_schema = `{"allOf":[{"type":"string"},{"maxLength":3}]}`.
     assert_valid( schema = lv_schema
                   json   = `"abc"` ).
     assert_error( schema           = lv_schema
@@ -412,29 +453,57 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD any_of.
 
-    DATA(lv_schema) = `{"anyOf":[{"type":"string"},{"minimum":2}]}`.
+    DATA lv_schema TYPE string.
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_error.
+    DATA temp4 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp5> LIKE LINE OF lt_error.
+    DATA temp6 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF lt_error.
+    DATA temp8 LIKE sy-tabix.
+    lv_schema = `{"anyOf":[{"type":"string"},{"minimum":2}]}`.
     assert_valid( schema = lv_schema
                   json   = `"a"` ).
     assert_valid( schema = lv_schema
                   json   = `3` ).
 
     " the keyword fails, with the errors of every subschema after it
-    DATA(lt_error) = errors( schema = lv_schema
+    lt_error = errors( schema = lv_schema
                              json   = `1` ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = lines( lt_error ) ).
+    temp4 = sy-tabix.
+    READ TABLE lt_error INDEX 1 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `/anyOf`
-                                        act = lt_error[ 1 ]-keyword_location ).
+                                        act = <temp3>-keyword_location ).
+    temp6 = sy-tabix.
+    READ TABLE lt_error INDEX 2 ASSIGNING <temp5>.
+    sy-tabix = temp6.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `/anyOf/0/type`
-                                        act = lt_error[ 2 ]-keyword_location ).
+                                        act = <temp5>-keyword_location ).
+    temp8 = sy-tabix.
+    READ TABLE lt_error INDEX 3 ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `/anyOf/1/minimum`
-                                        act = lt_error[ 3 ]-keyword_location ).
+                                        act = <temp7>-keyword_location ).
 
   ENDMETHOD.
 
   METHOD one_of.
 
-    DATA(lv_schema) = `{"oneOf":[{"type":"integer"},{"minimum":2}]}`.
+    DATA lv_schema TYPE string.
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    lv_schema = `{"oneOf":[{"type":"integer"},{"minimum":2}]}`.
     assert_valid( schema = lv_schema
                   json   = `1` ).
     assert_valid( schema = lv_schema
@@ -442,7 +511,7 @@ CLASS ltcl_val IMPLEMENTATION.
     assert_error( schema           = lv_schema
                   json             = `3`
                   keyword_location = `/oneOf` ).
-    DATA(lt_error) = errors( schema = lv_schema
+    lt_error = errors( schema = lv_schema
                              json   = `1.5` ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = lines( lt_error ) ).
@@ -461,7 +530,8 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD if_then_else.
 
-    DATA(lv_schema) = `{"if":{"properties":{"country":{"const":"DE"}}},` &&
+    DATA lv_schema TYPE string.
+    lv_schema = `{"if":{"properties":{"country":{"const":"DE"}}},` &&
                       ` "then":{"required":["vat_id"]},"else":{"required":["tax_id"]}}`.
     assert_valid( schema = lv_schema
                   json   = `{"country":"DE","vat_id":"DE123456789"}` ).
@@ -479,7 +549,8 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD nested_locations.
 
-    DATA(lv_schema) = `{"properties":{"t_line":{"items":{"properties":{"quantity":{"exclusiveMinimum":0}}}}}}`.
+    DATA lv_schema TYPE string.
+    lv_schema = `{"properties":{"t_line":{"items":{"properties":{"quantity":{"exclusiveMinimum":0}}}}}}`.
     assert_error( schema            = lv_schema
                   json              = `{"t_line":[{"quantity":1},{"quantity":0}]}`
                   keyword_location  = `/properties/t_line/items/properties/quantity/exclusiveMinimum`
@@ -489,15 +560,26 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD ref_pointer.
 
-    DATA(lv_schema) = `{"$defs":{"name":{"type":"string","minLength":1}},` &&
+    DATA lv_schema TYPE string.
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    DATA ls_error LIKE LINE OF lt_error.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_error.
+    DATA temp4 LIKE sy-tabix.
+    lv_schema = `{"$defs":{"name":{"type":"string","minLength":1}},` &&
                       ` "properties":{"name":{"$ref":"#/$defs/name"}}}`.
     assert_valid( schema = lv_schema
                   json   = `{"name":"ACME GmbH"}` ).
-    DATA(lt_error) = errors( schema = lv_schema
+    lt_error = errors( schema = lv_schema
                              json   = `{"name":""}` ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_error ) ).
-    DATA(ls_error) = lt_error[ 1 ].
+    temp4 = sy-tabix.
+    READ TABLE lt_error INDEX 1 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_error = <temp3>.
     " the keyword location runs through $ref, the absolute one names the target
     cl_abap_unit_assert=>assert_equals( exp = `/properties/name/$ref/minLength`
                                         act = ls_error-keyword_location ).
@@ -516,7 +598,8 @@ CLASS ltcl_val IMPLEMENTATION.
 
   METHOD ref_escaped.
 
-    DATA(lv_schema) = `{"$defs":{"a/b":{"type":"integer"},"c~d":{"type":"integer"},"e%f":{"type":"integer"}},` &&
+    DATA lv_schema TYPE string.
+    lv_schema = `{"$defs":{"a/b":{"type":"integer"},"c~d":{"type":"integer"},"e%f":{"type":"integer"}},` &&
                       ` "properties":{"x":{"$ref":"#/$defs/a~1b"},"y":{"$ref":"#/$defs/c~0d"},"z":{"$ref":"#/$defs/e%25f"}}}`.
     assert_valid( schema = lv_schema
                   json   = `{"x":1,"y":2,"z":3}` ).
@@ -529,18 +612,29 @@ CLASS ltcl_val IMPLEMENTATION.
   METHOD ref_by_id.
 
     " an embedded resource by its $id, resolved against the base of the root
-    DATA(lv_schema) = `{"$id":"https://example.com/schemas/customer.json",`.
+    DATA lv_schema TYPE string.
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    DATA ls_error LIKE LINE OF lt_error.
+    FIELD-SYMBOLS <temp5> LIKE LINE OF lt_error.
+    DATA temp6 LIKE sy-tabix.
+    lv_schema = `{"$id":"https://example.com/schemas/customer.json",`.
     lv_schema = lv_schema && ` "properties":{"address":{"$ref":"address.json"}},`.
     lv_schema = lv_schema && ` "$defs":{"address":{"$id":"address.json","required":["city"],`.
     lv_schema = lv_schema && `                     "properties":{"zip":{"$ref":"#/$defs/zip"}},`.
     lv_schema = lv_schema && `                     "$defs":{"zip":{"type":"string"}}}}}`.
     assert_valid( schema = lv_schema
                   json   = `{"address":{"city":"Berlin","zip":"10115"}}` ).
-    DATA(lt_error) = errors( schema = lv_schema
+    lt_error = errors( schema = lv_schema
                              json   = `{"address":{"city":"Berlin","zip":10115}}` ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_error ) ).
-    DATA(ls_error) = lt_error[ 1 ].
+    temp6 = sy-tabix.
+    READ TABLE lt_error INDEX 1 ASSIGNING <temp5>.
+    sy-tabix = temp6.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_error = <temp5>.
     " #/$defs/zip is resolved inside address.json, not inside the root
     cl_abap_unit_assert=>assert_equals( exp = `https://example.com/schemas/address.json#/$defs/zip/type`
                                         act = ls_error-absolute_keyword_location ).
@@ -556,7 +650,8 @@ CLASS ltcl_val IMPLEMENTATION.
   METHOD ref_with_siblings.
 
     " in 2020-12 the keywords next to $ref apply as well
-    DATA(lv_schema) = `{"$defs":{"s":{"type":"string"}},"$ref":"#/$defs/s","maxLength":2}`.
+    DATA lv_schema TYPE string.
+    lv_schema = `{"$defs":{"s":{"type":"string"}},"$ref":"#/$defs/s","maxLength":2}`.
     assert_valid( schema = lv_schema
                   json   = `"ab"` ).
     assert_error( schema           = lv_schema
@@ -571,7 +666,8 @@ CLASS ltcl_val IMPLEMENTATION.
   METHOD ref_recursive.
 
     " a tree: the reference consumes the document on the way down
-    DATA(lv_schema) = `{"type":"object","properties":{"name":{"type":"string"},"children":{"type":"array","items":{"$ref":"#"}}}}`.
+    DATA lv_schema TYPE string.
+    lv_schema = `{"type":"object","properties":{"name":{"type":"string"},"children":{"type":"array","items":{"$ref":"#"}}}}`.
     assert_valid( schema = lv_schema
                   json   = `{"name":"a","children":[{"name":"b","children":[{"name":"c"}]}]}` ).
     assert_error( schema            = lv_schema
@@ -582,12 +678,13 @@ CLASS ltcl_val IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD ref_loop.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_jsch_error.
 
     TRY.
         errors( schema = `{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}`
                 json   = `1` ).
         cl_abap_unit_assert=>fail( `a loop of references was followed` ).
-      CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+      CATCH zabaputil_cx_util_jsch_error INTO lx_error.
         cl_abap_unit_assert=>assert_char_cp( exp = `*loops*`
                                              act = lx_error->get_text( ) ).
     ENDTRY.
