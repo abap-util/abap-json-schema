@@ -7,6 +7,13 @@ Validate JSON against JSON Schema purely in ABAP – checked against the officia
 > [TODO.md](TODO.md)). The rest of this file is the plan; TODO.md is the list of tasks it is
 > built by, in their order. **2020-12 is not fully supported yet** - see the numbers below.
 
+## JSON Schema Editor
+
+Edit a schema and a JSON document side by side and see which values fail validation.
+
+**[Try it in the browser](https://abap-util.github.io/app-json-schema-editor/)** without an SAP login.
+For installation instructions and source code, see [app-json-schema-editor](https://github.com/abap-util/app-json-schema-editor).
+
 ## What it is for
 
 A JSON Schema says what a JSON document has to look like: which members an object has, which
