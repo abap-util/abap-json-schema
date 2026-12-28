@@ -247,12 +247,13 @@ does not wait for the phases above it - it changes nothing of the validator.
   `702`; the workflow `test_non_ui` lints the source without `src/ui` on every pull request.
   *Done when:* `npm test` is green with the package, and `npm run lint:non_ui` is green
   without it.
-- [ ] **11.2 abap2UI5 in the checks.** The lints and the rename check of `main` take abap2UI5
-  at a commit pinned in `.github/`; the unit tests of the editor run in the transpiled
-  abap2UI5 of the same release, its view goes through the abap2UI5 linter. `test_non_ui` and
-  `auto_non_ui` lint without abap2UI5, so that a class of the validator that names abap2UI5
-  or the editor fails there; the transpiled unit tests of the validator and the test suite
-  leave `src/ui` out.
+- [x] **11.2 abap2UI5 in the checks.** The lints and the rename check of `main` take abap2UI5
+  at the commit pinned in `.github/abap2ui5.json` (`npm run deps`); the unit tests of the
+  editor run in the transpiled abap2UI5 of the same release (`npm run unit:ui`, the workflow
+  `test_ui`), its view goes through the abap2UI5 linter (`npm run lint:ui`). `test_non_ui`
+  and `auto_non_ui` lint without abap2UI5, so that a class of the validator that names
+  abap2UI5 or the editor fails there; the transpiled unit tests of the validator and the
+  test suite leave `src/ui` out.
   *Done when:* a class in `src/ui` that implements `z2ui5_if_app` passes every check of `main`,
   and the same class in `src/` fails `test_non_ui`.
 - [ ] **11.3 The editor**, `zabaputil_cl_util_jsch_editor` in `src/ui`: the app of

@@ -66,8 +66,20 @@ where a class may name abap2UI5 (`z2ui5_*`). Everything outside `src/ui` is the 
   needs from it is built in `src/`, as part of the validator with its own test.
 - `npm run non_ui` removes `src/ui` in place, as the workflows do - never commit the result;
   restore `src/ui` with git afterwards.
-- `npm run lint:non_ui` (`.github/abaplint/non_ui.jsonc`) lints the source outside `src/ui`
-  with no abap2UI5 among the dependencies.
+- **abap2UI5 is pinned in `.github/abap2ui5.json`**: a release and the commit of its tag.
+  `npm run deps` fetches that commit into `.deps/abap2UI5` (not committed), the folder the
+  abaplint configurations of `main` name as a dependency - without it abaplint clones
+  abap2UI5's default branch, and a check changes with it. The editor's unit tests run in the
+  transpiled abap2UI5 of the same release (`npm run unit:ui`). To move to a newer abap2UI5,
+  change the release and the commit together and run `npm test`.
+- **The validator is checked without abap2UI5** (`npm run lint:non_ui`,
+  `.github/abaplint/non_ui.jsonc`): the source outside `src/ui`, with no abap2UI5 among the
+  dependencies - a class of the validator that names the editor or `z2ui5_*` fails there.
+  The transpiled unit tests of the validator and the test suite leave `src/ui` out for the
+  same reason.
+- **The view is checked with the abap2UI5 linter** (`npm run lint:ui`, `abap2ui5lint.jsonc`):
+  against UI5 1.71, the oldest abap2UI5 runs on, rendered, and with the layout of the
+  view-builder chains (`chain-house-layout`).
 
 ### Needed in technical-api
 
@@ -113,11 +125,14 @@ of the repository and is not listed there.
 ```bash
 npm ci
 npm run lint                  # Standard ABAP (v750)
+npm run deps                  # abap2UI5 at the commit of .github/abap2ui5.json, into .deps/
 npm run lint:cloud            # ABAP Cloud
 npm run lint:non_ui           # the validator alone, without src/ui and without abap2UI5
+npm run lint:ui               # the view of the editor: UI5 1.71, rendered, chain layout
 npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
-npm run auto_transpile        # ABAP -> JS
-npm run unit                  # the unit tests in Node.js
+npm run auto_transpile        # ABAP -> JS, the validator (src/ui is left out)
+npm run unit                  # the unit tests of the validator in Node.js
+npm run unit:ui               # the unit tests of the editor, in the transpiled abap2UI5
 npm test                      # all of the above
 npm run downport              # rewrites src/ to 7.02 syntax - never commit the result
 npm run non_ui                # removes src/ui, the editor - never commit the result
@@ -130,8 +145,9 @@ CI on every pull request and push to `main`: the lints for Standard ABAP and ABA
 (`ABAP_STANDARD`, `ABAP_CLOUD`), the rename check (`test_rename`), the transpiled unit tests
 twice (`test_unit`: as `main` ships and after the downport, linted at v702), `sync` and the
 JSON Schema Test Suite (`test_suite`, see "The test suite").
+Every workflow that lints `main` runs `npm run deps` first.
 `test_non_ui` lints the source without `src/ui` and without abap2UI5: the validator stands
-without the editor.
+without the editor. `test_ui` runs the abap2UI5 linter and the unit tests of the editor.
 `auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
 lints it. `auto_non_ui` pushes `main` without `src/ui` to the branch `non-ui` on every push
 to `main`. Every action is pinned to a commit sha with the tag as a comment.
@@ -193,6 +209,10 @@ Choices TODO.md left open, and what was taken.
   one place for the validator and the app that shows it. Who wants the validator without
   abap2UI5 installs the generated branch `non-ui`. `702` stays the downport of the whole of
   `main`, editor included - abap2UI5 runs on 7.02 as well.
+
+- **abap2UI5 is pinned to a release** (task 11.2), not to a commit of its `main`: the lint
+  reads the source at the commit of the tag, the unit tests of the editor run in the
+  package of the same release - both see the same framework.
 
 ## Where the behaviour comes from
 

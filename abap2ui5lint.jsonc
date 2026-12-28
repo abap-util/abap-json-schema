@@ -1,0 +1,13 @@
+{
+  // the view of the editor in src/ui, against the oldest UI5 abap2UI5 runs on
+  "paths": [
+    "src/ui"
+  ],
+  "ui5": "1.71",
+  "abap2ui5": "1.152.0",
+  "distribution": "openui5",
+  "render": true,
+  "rules": {
+    "chain-house-layout": "warning"
+  }
+}

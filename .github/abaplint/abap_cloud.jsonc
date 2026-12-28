@@ -3,6 +3,13 @@
       "files": "/../../src/**/*.*"
     },
     "dependencies": [
+      // the editor in src/ui is an abap2UI5 app; .github/scripts/deps.mjs
+      // fetches the commit of .github/abap2ui5.json into the folder
+      {
+        "url": "https://github.com/abap2UI5/abap2UI5",
+        "folder": "/../../.deps/abap2UI5",
+        "files": "/src/0[0-2]/**/*.*"
+      },
       {
         "url": "https://github.com/abapedia/steampunk-2305-api-intersect-702",
         "folder": "/deps",
