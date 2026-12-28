@@ -4,15 +4,21 @@ Validate JSON against JSON Schema purely in ABAP – checked against the officia
 
 > **Status: in progress.** Built: the JSON reader, exact numbers, the pattern translation, the
 > core keywords of 2020-12 and `$ref` within one document (phases 0 to 2 of
-> [TODO.md](TODO.md)). The rest of this file is the plan; TODO.md is the list of tasks it is
+> [TODO.md](TODO.md)), and the editor (phase 11). The rest of this file is the plan; TODO.md is the list of tasks it is
 > built by, in their order. **2020-12 is not fully supported yet** - see the numbers below.
 
 ## JSON Schema Editor
 
 Edit a schema and a JSON document side by side and see which values fail validation.
 
-**[Try it in the browser](https://abap-util.github.io/app-json-schema-editor/)** without an SAP login.
-For installation instructions and source code, see [app-json-schema-editor](https://github.com/abap-util/app-json-schema-editor).
+**[Try it in the browser](https://abap-util.github.io/abap-json-schema/)** without an SAP login:
+the ABAP of the validator and of the editor runs in the browser tab, nothing is sent to a server.
+
+![The JSON Schema Editor: a schema and a document side by side, one finding below](docs/editor.png)
+
+The editor is an [abap2UI5](https://github.com/abap2UI5/abap2UI5) app and part of this
+repository - see [The editor and the branches](#the-editor-and-the-branches) for how to
+install and start it.
 
 ## What it is for
 
@@ -149,13 +155,35 @@ only part that needs something installed first:
 `main` runs on ABAP Cloud and on Standard ABAP from 7.50 on. `non-ui` and `702` are generated
 from it on every push - install them, do not commit to them.
 
-> The editor is on its way into `src/ui` (phase 11 of [TODO.md](TODO.md)); until then it is
-> in [app-json-schema-editor](https://github.com/abap-util/app-json-schema-editor).
+**Install** with [abapGit](https://abapgit.org):
+
+- the validator alone: this repository, branch `non-ui`;
+- the validator and the editor: [abap2UI5](https://github.com/abap2UI5/abap2UI5) first, then
+  this repository, branch `main` (`702` on a release before 7.50).
+
+**Start the editor** as any abap2UI5 app, with the class name in the address of the abap2UI5
+service: `?app_start=zabaputil_cl_util_jsch_editor`.
+
+- **Schema** and **document**: type each, or load a `.json` file with "Load schema" and
+  "Load instance" (up to 10 MB). "Example" brings back the order the editor starts with.
+- **Validate** lists every finding: the message, the place in the document, the keyword, the
+  path through the schema. A schema or a document that is no JSON gives the error of the
+  reader instead.
+- **Save schema** and **Save instance** download what is on the screen, as `schema.json` and
+  `instance.json`.
+
+Nothing is stored in the system: both texts live in the session.
+
+The demo above is the same app, built by the workflow `pages` from `web/`.
 
 ## Checked without an SAP system
 
 - abaplint at 7.50, as ABAP Cloud and downported to 7.02; the ABAP Unit tests under the
   transpiler, as `main` ships and after the downport.
+- The validator once more without the editor and without abap2UI5, as the branch `non-ui`
+  holds it.
+- The editor: its view through the abap2UI5 linter against UI5 1.71, its unit tests in the
+  transpiled abap2UI5, and the built demo page in a browser.
 - **The official [JSON Schema Test Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)**
   runs in a workflow on every pull request, at a pinned commit, through the transpiled classes.
   The report counts per dialect and per file what passed, failed and was skipped, and why each
@@ -209,6 +237,8 @@ JavaScript engine, not on PCRE (see above).
 | JSON Schema Test Suite | MIT | Checked out at a pinned commit in a workflow and run; not committed. Small own cases go into the unit tests |
 | The JSON Schema specification | its own terms | The keywords are written from the specification; its text is not copied |
 | technical-api (the context class) | MIT | A trimmed, renamed copy, with its notice in `LICENSES-THIRD-PARTY.txt` |
+| abap2UI5 | MIT | What the editor in `src/ui` runs on; installed beside this repository, not copied |
+| The bootstrap of the browser demo (`web/`) | MIT | Adapted from app-pdf-form-editor and abap2UI5/browser-demo, with its notice in `web/LICENSE` |
 
 ## Not in scope
 
@@ -239,6 +269,8 @@ JavaScript engine, not on PCRE (see above).
    test suite.
 9. **Performance** on large documents and large schemas.
 10. **Documentation**: this file turned from a plan into the documentation of what exists.
+11. **The editor**: the abap2UI5 app in `src/ui`, the branch `non-ui` without it, the demo
+    in the browser. Done, beside the phases above.
 
 ## Open questions
 

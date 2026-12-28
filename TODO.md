@@ -269,5 +269,5 @@ does not wait for the phases above it - it changes nothing of the validator.
   Pages by the workflow `pages`. Its notice goes into `LICENSES-THIRD-PARTY.txt`.
   *Done when:* the page built from this repository starts the editor in a browser and its
   smoke test passes.
-- [ ] **11.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
+- [x] **11.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
   editor, the picture, the link to the demo.
