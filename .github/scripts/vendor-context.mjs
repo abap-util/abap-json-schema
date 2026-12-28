@@ -124,8 +124,10 @@ for (const chunk of chunks) for (const name of chunk.names) members.set(name, ch
 const roots = new Set(['class_constructor']);
 const exception = fs.readFileSync(path.join(master, 'src', 'zabaputil_cx_util_util_error.clas.abap'), 'utf8');
 const users = [rename(exception)];
-for (const file of fs.readdirSync(path.join(ROOT, 'src'))) {
-  if (!file.endsWith('.abap') || [...COPIES].some((c) => file.startsWith(`${c}.`))) continue;
+// every package: the editor in src/ui names members as well
+for (const file of fs.readdirSync(path.join(ROOT, 'src'), { recursive: true })) {
+  const name = path.basename(file);
+  if (!name.endsWith('.abap') || [...COPIES].some((c) => name.startsWith(`${c}.`))) continue;
   users.push(fs.readFileSync(path.join(ROOT, 'src', file), 'utf8'));
 }
 for (const text of users) {

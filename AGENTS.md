@@ -80,6 +80,18 @@ where a class may name abap2UI5 (`z2ui5_*`). Everything outside `src/ui` is the 
 - **The view is checked with the abap2UI5 linter** (`npm run lint:ui`, `abap2ui5lint.jsonc`):
   against UI5 1.71, the oldest abap2UI5 runs on, rendered, and with the layout of the
   view-builder chains (`chain-house-layout`).
+- **The editor's tests** drive the app through `z2ui5_cl_ui5_test`, one roundtrip per step,
+  and read the instance of the last roundtrip (`app( )`). Three things that cost a run:
+  - assign `app( )` to a variable before a table expression on one of its attributes -
+    `app( )->t_error[ 1 ]` does not transpile;
+  - read what the app sent the browser from `response( )` as text - the downport writes the
+    table types of the harness (`actions( )`, `messages( )`) without their class, and the
+    7.02 lint fails;
+  - a model of several megabytes does not pass a roundtrip of the harness under the
+    transpiler - the size limit of a file is tested on the method.
+- **Not a finding of the app**: the accessibility check of the abap2UI5 tools on the newest
+  UI5 reports the button of `z2ui5:FileUploader` as not reachable with Tab. The uploader's
+  `input[type=file]` takes the focus; on UI5 1.71 the check is clean.
 
 ### Needed in technical-api
 
@@ -204,15 +216,25 @@ Choices TODO.md left open, and what was taken.
 - **Regular expressions**: an ECMA-262 pattern is translated into one the engine of the
   context class (`regex_match( )`: PCRE where there, else POSIX) reads the same way - see
   README. A pattern the engine rejects is an error of the schema, never a silent pass.
-
 - **The editor is part of this repository** (task 11.1), no longer a repository of its own:
   one place for the validator and the app that shows it. Who wants the validator without
   abap2UI5 installs the generated branch `non-ui`. `702` stays the downport of the whole of
   `main`, editor included - abap2UI5 runs on 7.02 as well.
-
 - **abap2UI5 is pinned to a release** (task 11.2), not to a commit of its `main`: the lint
   reads the source at the commit of the tag, the unit tests of the editor run in the
   package of the same release - both see the same framework.
+- **The editor is `zabaputil_cl_util_jsch_editor`** (task 11.3) - `z2ui5_cl_jsch_editor` in
+  app-json-schema-editor, taken over at its commit 478cc99. It carries the prefix of this
+  repository, so that the prefix swap covers it; the app is started with
+  `?app_start=zabaputil_cl_util_jsch_editor`. Its texts on the screen are the ones it had.
+- **The editor needs abap2UI5 and nothing else.** Where it used the ui-toolkit addon (a data
+  URL to bytes, bytes to UTF-8 text and back, base64) it calls the context class - the
+  members are part of the copy now, taken over with the script. One install less for `main`.
+- **A download is of an input the validator reads**: "Save schema" and "Save instance"
+  validate first; a schema or a document that is no JSON gives the error and no file. A
+  document with findings is saved - it is what was typed.
+- **No `RAISING` for the exception** in the editor's methods: it inherits from `cx_no_check`,
+  which a signature cannot name before 7.55.
 
 ## Where the behaviour comes from
 

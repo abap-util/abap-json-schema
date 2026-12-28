@@ -242,6 +242,47 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! The content of a data URI (data:[mime][;base64],payload) - see
+    "! conv_get_file_by_data_uri. A bare base64 payload without the
+    "! `data:...,` prefix is decoded as base64.
+    "! A payload that is no valid base64 does not raise. Raises only when
+    "! a percent-encoded payload cannot be converted because the system
+    "! has no code page conversion class.
+    "! @parameter val    | the data URI as text, or a bare base64 text
+    "! @parameter result | the decoded bytes of the payload, without the MIME type
+    CLASS-METHODS conv_get_xstring_by_data_uri
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    TYPES:
+      BEGIN OF ty_s_data_uri,
+        mime_type TYPE string,
+        content   TYPE xstring,
+      END OF ty_s_data_uri.
+
+    "! A data URI (RFC 2397, data:[mime][;charset=...][;base64],payload) as
+    "! MIME type and content: the payload base64-decoded when the header
+    "! says `;base64`, otherwise percent-decoded to its bytes (text between
+    "! the escapes as UTF-8). The MIME type is lower case; when the URI
+    "! names none, or only application/octet-stream, it is taken from
+    "! file_name (file_get_mimetype) if one is given. A bare base64 payload
+    "! without the `data:...,` prefix is decoded as base64 and gets no MIME
+    "! type, not from file_name either.
+    "! A payload that is no valid base64 does not raise. Raises only when
+    "! a percent-encoded payload cannot be converted because the system
+    "! has no code page conversion class.
+    "! @parameter val       | the data URI as text; its header ends at the first comma
+    "! @parameter file_name | a file name with extension, used for the MIME type only; not used for a bare base64 payload
+    "! @parameter result    | components mime_type and content; mime_type is empty for a bare base64 payload
+    CLASS-METHODS conv_get_file_by_data_uri
+      IMPORTING
+        val           TYPE clike
+        file_name     TYPE clike OPTIONAL
+      RETURNING
+        VALUE(result) TYPE ty_s_data_uri.
+
     "! True if the data object is character-like
     "! @parameter val    | any data object; only its type is looked at
     "! @parameter result | abap_true for the type kinds c, string, n, d and t; abap_false for every other kind
@@ -300,6 +341,29 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
     "! Raises when neither CL_SYSTEM_UUID nor GUID_CREATE gives a UUID.
     "! @parameter result | the UUID as 32 characters without hyphens
     CLASS-METHODS uuid_get_c32
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! Decodes base64 text to binary.
+    "! Never raises: where the system has no base64 class the text is
+    "! decoded in plain ABAP, up to the first character that is no
+    "! base64.
+    "! @parameter val    | the base64 text; line breaks and blanks in it are ignored
+    "! @parameter result | the decoded bytes
+    CLASS-METHODS conv_decode_x_base64
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! Encodes binary as base64 text.
+    "! Never raises: where the system has no base64 class the text is
+    "! built in plain ABAP.
+    "! @parameter val    | the bytes to encode; no bytes give an empty text
+    "! @parameter result | the base64 text, filled with = to full groups of four characters
+    CLASS-METHODS conv_encode_x_base64
+      IMPORTING
+        val           TYPE xstring
       RETURNING
         VALUE(result) TYPE string.
 
@@ -432,6 +496,18 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! Decodes a percent-encoded text.
+    "! A plus sign becomes a blank, as in a form field - for data where a
+    "! plus stays a plus see url_unescape_x. A malformed escape does not
+    "! raise, it stays as written.
+    "! @parameter val    | the encoded text; a plus sign is read as a blank
+    "! @parameter result | the text; an escape that is not two hex digits or whose bytes are no UTF-8 stays as it was written
+    CLASS-METHODS url_decode
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE string.
+
     "! True if the text matches the regular expression.
     "! Raises zabaputil_cx_util_jsch_error for an invalid pattern, for one
     "! that is too complex to be matched against the text, and on ABAP
@@ -445,6 +521,30 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
         regex         TYPE clike
       RETURNING
         VALUE(result) TYPE abap_bool.
+
+    "! MIME type for a file name by its extension.
+    "! Never raises: an empty name, a name without a dot and an extension
+    "! that is not known all give application/octet-stream.
+    "! @parameter val    | the file name or a path, upper or lower case; what follows the last dot is the extension
+    "! @parameter result | the MIME type, never empty
+    CLASS-METHODS file_get_mimetype
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! the bytes of percent-encoded val - %XX is the byte XX, every other
+    "! character its UTF-8, a + stays a + (the data of a data URI, RFC 2397;
+    "! not a form field).
+    "! A percent sign that two hex digits do not follow stays as a
+    "! character.
+    "! @parameter val    | the percent-encoded text, e.g. the data part of a data URI
+    "! @parameter result | the bytes; empty for an empty val
+    CLASS-METHODS url_unescape_x
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
 
     "! Bytes from their hexadecimal text (48656C6C6F).
     "! Raises for a text with another character than 0-9, A-F and a-f and
@@ -687,6 +787,18 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
 
   PRIVATE SECTION.
 
+    CLASS-METHODS conv_decode_x_base64_abap
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    CLASS-METHODS conv_encode_x_base64_abap
+      IMPORTING
+        val           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string.
+
     " PCRE wherever CL_ABAP_REGEX=>CREATE_PCRE exists (7.55 and ABAP
     " Cloud), POSIX only below - one pattern means the same everywhere
     CLASS-METHODS regex_create_matcher
@@ -747,6 +859,23 @@ CLASS zabaputil_cl_util_jsch_context DEFINITION
         result   TYPE string
         invalid  TYPE abap_bool.
 
+    " the bytes of a percent-encoded text (a data URI payload): an escape is
+    " its byte, the text between escapes its UTF-8 bytes; `+` is a plus
+    CLASS-METHODS conv_get_xstring_by_percent
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    " a run of percent escapes of url_decode as text: the bytes as UTF-8,
+    " or the escapes as they were written (raw) when they are no UTF-8
+    CLASS-METHODS url_decode_bytes
+      IMPORTING
+        hex           TYPE string
+        raw           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
 ENDCLASS.
 
 CLASS zabaputil_cl_util_jsch_context IMPLEMENTATION.
@@ -777,6 +906,101 @@ CLASS zabaputil_cl_util_jsch_context IMPLEMENTATION.
     cv_typedescr_kind_elem           = cl_abap_typedescr=>kind_elem.
     cv_typedescr_kind_ref            = cl_abap_typedescr=>kind_ref.
     cv_objectdescr_public            = cl_abap_objectdescr=>public.
+
+  ENDMETHOD.
+
+  METHOD conv_get_xstring_by_data_uri.
+
+    result = conv_get_file_by_data_uri( val )-content.
+
+  ENDMETHOD.
+
+  METHOD conv_get_file_by_data_uri.
+
+    DATA lv_header TYPE string.
+    DATA lv_data   TYPE string.
+
+    DATA(lv_val) = CONV string( val ).
+    IF lv_val NS `,`.
+      " a bare base64 payload, without the `data:...;base64,` prefix - the
+      " SPLIT put the whole value into the metadata half and the payload
+      " decoded to an empty xstring without a word
+      result-content = conv_decode_x_base64( lv_val ).
+      RETURN.
+    ENDIF.
+    SPLIT lv_val AT `,` INTO lv_header lv_data.
+
+    " data:[<mime type>][;charset=...][;base64] - the payload used to be
+    " base64-decoded whatever the header said, so a percent-encoded one
+    " (`data:text/plain,a%20b`) came out as garbage
+    DATA(lv_base64) = abap_true.
+    IF strlen( lv_header ) >= 5 AND to_lower( lv_header(5) ) = `data:`.
+      lv_base64 = abap_false.
+      SPLIT substring( val = lv_header
+                       off = 5 ) AT `;` INTO TABLE DATA(lt_part).
+      LOOP AT lt_part REFERENCE INTO DATA(lr_part).
+        DATA(lv_part) = to_lower( c_trim( lr_part->* ) ).
+        IF sy-tabix = 1.
+          result-mime_type = lv_part.
+        ELSEIF lv_part = `base64`.
+          lv_base64 = abap_true.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
+    IF lv_base64 = abap_true.
+      result-content = conv_decode_x_base64( lv_data ).
+    ELSE.
+      result-content = conv_get_xstring_by_percent( lv_data ).
+    ENDIF.
+
+    IF ( result-mime_type IS INITIAL OR result-mime_type = `application/octet-stream` )
+        AND file_name IS NOT INITIAL.
+      result-mime_type = file_get_mimetype( file_name ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD conv_get_xstring_by_percent.
+
+    " the bytes as hex digits, converted in one step at the end - a byte
+    " string has no expression that appends to it (see url_decode)
+    DATA lv_hex TYPE string.
+    DATA lv_run TYPE string.
+    DATA lv_x   TYPE x LENGTH 1.
+
+    DATA(lv_len) = strlen( val ).
+    DATA(lv_pos) = 0.
+    WHILE lv_pos < lv_len.
+      DATA(lv_char) = substring( val = val
+                                 off = lv_pos
+                                 len = 1 ).
+      DATA(lv_code) = ``.
+      IF lv_char = `%` AND lv_pos + 2 < lv_len.
+        lv_code = to_upper( substring( val = val
+                                       off = lv_pos + 1
+                                       len = 2 ) ).
+      ENDIF.
+      IF lv_code IS NOT INITIAL AND lv_code CO `0123456789ABCDEF`.
+        IF lv_run IS NOT INITIAL.
+          DATA(lv_run_x) = conv_get_xstring_by_string( lv_run ).
+          lv_hex = |{ lv_hex }{ lv_run_x }|.
+          CLEAR lv_run.
+        ENDIF.
+        lv_x = lv_code.
+        lv_hex = |{ lv_hex }{ lv_x }|.
+        lv_pos = lv_pos + 3.
+        CONTINUE.
+      ENDIF.
+      lv_run = lv_run && lv_char.
+      lv_pos = lv_pos + 1.
+    ENDWHILE.
+    IF lv_run IS NOT INITIAL.
+      lv_run_x = conv_get_xstring_by_string( lv_run ).
+      lv_hex = |{ lv_hex }{ lv_run_x }|.
+    ENDIF.
+
+    result = lv_hex.
 
   ENDMETHOD.
 
@@ -1663,6 +1887,88 @@ CLASS zabaputil_cl_util_jsch_context IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD conv_decode_x_base64.
+    DATA lv_web_http_name TYPE c LENGTH 19.
+    DATA classname        TYPE c LENGTH 15.
+
+    " the line breaks and blanks of a wrapped encoding are no characters of it
+    DATA(lv_val) = replace( val  = replace( val  = replace( val  = val
+                                                             sub  = |\n|
+                                                             with = ``
+                                                             occ  = 0 )
+                                             sub  = |\r|
+                                             with = ``
+                                             occ  = 0 )
+                            sub  = ` `
+                            with = ``
+                            occ  = 0 ).
+
+    TRY.
+
+        lv_web_http_name = `CL_WEB_HTTP_UTILITY`.
+        CALL METHOD (lv_web_http_name)=>(`DECODE_X_BASE64`)
+          EXPORTING
+            encoded = lv_val
+          RECEIVING
+            decoded = result.
+        RETURN.
+
+      CATCH cx_root ##NO_HANDLER.
+        " not there - the classic class below
+    ENDTRY.
+
+    TRY.
+
+        classname = `CL_HTTP_UTILITY`.
+        CALL METHOD (classname)=>(`DECODE_X_BASE64`)
+          EXPORTING
+            encoded = lv_val
+          RECEIVING
+            decoded = result.
+        RETURN.
+      CATCH cx_root ##NO_HANDLER.
+        " neither (the transpiled runtime) - plain ABAP below
+    ENDTRY.
+
+    result = conv_decode_x_base64_abap( lv_val ).
+
+  ENDMETHOD.
+
+  METHOD conv_encode_x_base64.
+    DATA lv_web_http_name TYPE c LENGTH 19.
+    DATA classname        TYPE c LENGTH 15.
+
+    TRY.
+
+        lv_web_http_name = `CL_WEB_HTTP_UTILITY`.
+        CALL METHOD (lv_web_http_name)=>(`ENCODE_X_BASE64`)
+          EXPORTING
+            unencoded = val
+          RECEIVING
+            encoded   = result.
+        RETURN.
+
+      CATCH cx_root ##NO_HANDLER.
+        " not there - the classic class below
+    ENDTRY.
+
+    TRY.
+
+        classname = `CL_HTTP_UTILITY`.
+        CALL METHOD (classname)=>(`ENCODE_X_BASE64`)
+          EXPORTING
+            unencoded = val
+          RECEIVING
+            encoded   = result.
+        RETURN.
+      CATCH cx_root ##NO_HANDLER.
+        " neither (the transpiled runtime) - plain ABAP below
+    ENDTRY.
+
+    result = conv_encode_x_base64_abap( val ).
+
+  ENDMETHOD.
+
   METHOD conv_get_string_by_xstring.
 
     DATA lv_invalid TYPE abap_bool.
@@ -2440,6 +2746,83 @@ CLASS zabaputil_cl_util_jsch_context IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD url_decode.
+
+    DATA(lv_val) = CONV string( val ).
+    DATA(lv_len) = strlen( lv_val ).
+    DATA lv_i TYPE i.
+    " the pending bytes as hex digits - a byte string has no expression
+    " that appends to it, the hex text converts back in one step
+    DATA lv_xbuf TYPE string.
+    " the same escapes as written - what comes out when they are no UTF-8
+    DATA lv_raw TYPE string.
+
+    WHILE lv_i < lv_len.
+
+      DATA(lv_char) = substring( val = lv_val
+                                 off = lv_i
+                                 len = 1 ).
+
+      " only two hex digits make an escape - `%ZZ` stays as it is instead
+      " of becoming a NUL byte
+      DATA(lv_hex) = ``.
+      IF lv_char = `%` AND lv_i + 2 < lv_len.
+        lv_hex = to_upper( substring( val = lv_val
+                                      off = lv_i + 1
+                                      len = 2 ) ).
+      ENDIF.
+      IF lv_hex IS NOT INITIAL AND lv_hex CO `0123456789ABCDEF`.
+        DATA lv_x TYPE x LENGTH 1.
+        lv_x = lv_hex.
+        lv_xbuf = |{ lv_xbuf }{ lv_x }|.
+        lv_raw = lv_raw && substring( val = lv_val
+                                      off = lv_i
+                                      len = 3 ).
+        lv_i = lv_i + 3.
+        CONTINUE.
+      ENDIF.
+
+      IF lv_xbuf IS NOT INITIAL.
+        result = result && url_decode_bytes( hex = lv_xbuf
+                                             raw = lv_raw ).
+        CLEAR lv_xbuf.
+        CLEAR lv_raw.
+      ENDIF.
+
+      IF lv_char = `+`.
+        result = result && ` `.
+      ELSE.
+        result = result && lv_char.
+      ENDIF.
+
+      lv_i = lv_i + 1.
+    ENDWHILE.
+
+    IF lv_xbuf IS NOT INITIAL.
+      result = result && url_decode_bytes( hex = lv_xbuf
+                                           raw = lv_raw ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD url_decode_bytes.
+
+    DATA lv_invalid TYPE abap_bool.
+
+    " `%E9` (a Latin-1 client), `%FF` or a cut `%C3` raised INVALID_UTF8
+    " out of user-controlled input - such a run stays as it was written,
+    " like `%ZZ` does
+    conv_get_string_by_xstring_cp( EXPORTING val      = CONV xstring( hex )
+                                             codepage = `UTF-8`
+                                             encoding = `UTF-8`
+                                   IMPORTING result   = result
+                                             invalid  = lv_invalid ).
+    IF lv_invalid = abap_true.
+      result = raw.
+    ENDIF.
+
+  ENDMETHOD.
+
   METHOD regex_create_matcher.
 
     DATA lo_regex TYPE REF TO object.
@@ -2516,6 +2899,79 @@ CLASS zabaputil_cl_util_jsch_context IMPLEMENTATION.
             val      = |Regular expression { regex }: { lx_error->get_text( ) }|
             previous = lx_error.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD file_get_mimetype.
+
+    DATA(lv_name) = to_lower( c_trim( val ) ).
+    SPLIT lv_name AT `.` INTO TABLE DATA(lt_parts).
+    " no name, no extension - an empty name splits into no part at all, a
+    " name without a dot into one: `pdf` is a file called pdf, not a PDF
+    IF lines( lt_parts ) < 2.
+      result = `application/octet-stream`.
+      RETURN.
+    ENDIF.
+    DATA(lv_ext) = lt_parts[ lines( lt_parts ) ].
+
+    CASE lv_ext.
+      WHEN `txt` OR `text` OR `log` OR `md`.
+        result = `text/plain`.
+      WHEN `html` OR `htm`.
+        result = `text/html`.
+      WHEN `css`.
+        result = `text/css`.
+      WHEN `csv`.
+        result = `text/csv`.
+      WHEN `js` OR `mjs`.
+        result = `text/javascript`.
+      WHEN `json`.
+        result = `application/json`.
+      WHEN `xml`.
+        result = `application/xml`.
+      WHEN `pdf`.
+        result = `application/pdf`.
+      WHEN `zip`.
+        result = `application/zip`.
+      WHEN `png`.
+        result = `image/png`.
+      WHEN `jpg` OR `jpeg`.
+        result = `image/jpeg`.
+      WHEN `gif`.
+        result = `image/gif`.
+      WHEN `svg`.
+        result = `image/svg+xml`.
+      WHEN `webp`.
+        result = `image/webp`.
+      WHEN `ico`.
+        result = `image/x-icon`.
+      WHEN `mp3`.
+        result = `audio/mpeg`.
+      WHEN `mp4`.
+        result = `video/mp4`.
+      WHEN `woff`.
+        result = `font/woff`.
+      WHEN `woff2`.
+        result = `font/woff2`.
+      WHEN `ttf`.
+        result = `font/ttf`.
+      WHEN `otf`.
+        result = `font/otf`.
+      WHEN `xlsx`.
+        result = `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
+      WHEN `xls`.
+        result = `application/vnd.ms-excel`.
+      WHEN `docx`.
+        result = `application/vnd.openxmlformats-officedocument.wordprocessingml.document`.
+      WHEN `doc`.
+        result = `application/msword`.
+      WHEN `pptx`.
+        result = `application/vnd.openxmlformats-officedocument.presentationml.presentation`.
+      WHEN `ppt`.
+        result = `application/vnd.ms-powerpoint`.
+      WHEN OTHERS.
+        result = `application/octet-stream`.
+    ENDCASE.
 
   ENDMETHOD.
 
@@ -2681,6 +3137,131 @@ CLASS zabaputil_cl_util_jsch_context IMPLEMENTATION.
                        |nor CL_ABAP_CONV_IN_CE could convert here|
             previous = lx_first.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD conv_decode_x_base64_abap.
+
+    CONSTANTS lc_alphabet TYPE string VALUE `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/`.
+    DATA lv_byte  TYPE x LENGTH 1.
+    DATA lv_bits  TYPE i.
+    DATA lv_count TYPE i.
+    DATA lv_power TYPE i.
+    DATA lv_char  TYPE string.
+    " the bytes as hex text, converted once at the end - an xstring has no
+    " append operator but CONCATENATE ... IN BYTE MODE
+    DATA lv_hex   TYPE string.
+
+    DATA(lv_len) = strlen( val ).
+    DATA(lv_off) = 0.
+    WHILE lv_off < lv_len.
+      lv_char = substring( val = val off = lv_off len = 1 ).
+      lv_off = lv_off + 1.
+      IF lv_char = `=`.
+        EXIT.
+      ENDIF.
+      DATA(lv_value) = find( val = lc_alphabet sub = lv_char ).
+      IF lv_value < 0.
+        " a line break of a wrapped encoding is no character of it
+        IF lv_char = |\n| OR lv_char = |\r| OR lv_char = ` `.
+          CONTINUE.
+        ENDIF.
+        EXIT.
+      ENDIF.
+      lv_bits = lv_bits * 64 + lv_value.
+      lv_count = lv_count + 6.
+      IF lv_count >= 8.
+        lv_count = lv_count - 8.
+        lv_power = 1.
+        DO lv_count TIMES.
+          lv_power = lv_power * 2.
+        ENDDO.
+        lv_byte = lv_bits DIV lv_power.
+        lv_bits = lv_bits MOD lv_power.
+        lv_hex = lv_hex && CONV string( lv_byte ).
+      ENDIF.
+    ENDWHILE.
+    result = lv_hex.
+
+  ENDMETHOD.
+
+  METHOD conv_encode_x_base64_abap.
+
+    CONSTANTS lc_alphabet TYPE string VALUE `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/`.
+    DATA lt_part   TYPE string_table.
+    DATA lv_byte   TYPE x LENGTH 1.
+    DATA lv_off    TYPE i.
+    DATA lv_rest   TYPE i.
+    DATA lv_value  TYPE i.
+    DATA lv_triple TYPE i.
+    DATA lv_part   TYPE string.
+
+    DATA(lv_len) = xstrlen( val ).
+    WHILE lv_off < lv_len.
+      lv_rest = lv_len - lv_off.
+      lv_triple = 0.
+      DO 3 TIMES.
+        lv_triple = lv_triple * 256.
+        IF sy-index <= lv_rest.
+          lv_byte = val+lv_off(1).
+          lv_value = lv_byte.
+          lv_triple = lv_triple + lv_value.
+          lv_off = lv_off + 1.
+        ENDIF.
+      ENDDO.
+      lv_part = substring( val = lc_alphabet off = lv_triple DIV 262144 len = 1 )
+             && substring( val = lc_alphabet off = ( lv_triple DIV 4096 ) MOD 64 len = 1 ).
+      IF lv_rest > 1.
+        lv_part = lv_part && substring( val = lc_alphabet off = ( lv_triple DIV 64 ) MOD 64 len = 1 ).
+      ELSE.
+        lv_part = lv_part && `=`.
+      ENDIF.
+      IF lv_rest > 2.
+        lv_part = lv_part && substring( val = lc_alphabet off = lv_triple MOD 64 len = 1 ).
+      ELSE.
+        lv_part = lv_part && `=`.
+      ENDIF.
+      INSERT lv_part INTO TABLE lt_part.
+    ENDWHILE.
+    result = concat_lines_of( lt_part ).
+
+  ENDMETHOD.
+
+  METHOD url_unescape_x.
+
+    DATA lv_byte TYPE x LENGTH 1.
+    DATA lv_text TYPE string.
+    " the bytes as hex text, converted once at the end (see
+    " conv_decode_x_base64_abap)
+    DATA lv_out  TYPE string.
+
+    DATA(lv_len) = strlen( val ).
+    DATA(lv_off) = 0.
+    WHILE lv_off < lv_len.
+      DATA(lv_char) = substring( val = val off = lv_off len = 1 ).
+      " only two hex digits make an escape - %ZZ stays as it is
+      DATA(lv_hex) = ``.
+      IF lv_char = `%` AND lv_off + 2 < lv_len.
+        lv_hex = to_upper( substring( val = val off = lv_off + 1 len = 2 ) ).
+      ENDIF.
+      IF lv_hex IS NOT INITIAL AND lv_hex CO `0123456789ABCDEF`.
+        " the characters before it as UTF-8, then the byte
+        IF lv_text IS NOT INITIAL.
+          lv_out = lv_out && CONV string( conv_get_xstring_by_string( lv_text ) ).
+          CLEAR lv_text.
+        ENDIF.
+        lv_byte = lv_hex.
+        lv_out = lv_out && CONV string( lv_byte ).
+        lv_off = lv_off + 3.
+        CONTINUE.
+      ENDIF.
+      lv_text = lv_text && lv_char.
+      lv_off = lv_off + 1.
+    ENDWHILE.
+    IF lv_text IS NOT INITIAL.
+      lv_out = lv_out && CONV string( conv_get_xstring_by_string( lv_text ) ).
+    ENDIF.
+    result = lv_out.
 
   ENDMETHOD.
 

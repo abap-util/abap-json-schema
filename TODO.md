@@ -256,7 +256,7 @@ does not wait for the phases above it - it changes nothing of the validator.
   test suite leave `src/ui` out.
   *Done when:* a class in `src/ui` that implements `z2ui5_if_app` passes every check of `main`,
   and the same class in `src/` fails `test_non_ui`.
-- [ ] **11.3 The editor**, `zabaputil_cl_util_jsch_editor` in `src/ui`: the app of
+- [x] **11.3 The editor**, `zabaputil_cl_util_jsch_editor` in `src/ui`: the app of
   app-json-schema-editor (`z2ui5_cl_jsch_editor` there) under the name of this repository.
   A schema and a JSON document side by side, each typed or loaded from a file; "Validate"
   lists the findings with the keyword and both locations; either input is downloaded. What
