@@ -264,7 +264,7 @@ does not wait for the phases above it - it changes nothing of the validator.
   abap2UI5 is all `main` needs.
   *Done when:* the app starts under the transpiled abap2UI5 with the example, a changed
   document changes the findings, and a downloaded file holds the input.
-- [ ] **11.4 The browser demo.** `web/` of app-json-schema-editor: the app and the validator
+- [x] **11.4 The browser demo.** `web/` of app-json-schema-editor: the app and the validator
   transpiled and bundled into a static page, tested in a browser, published with GitHub
   Pages by the workflow `pages`. Its notice goes into `LICENSES-THIRD-PARTY.txt`.
   *Done when:* the page built from this repository starts the editor in a browser and its

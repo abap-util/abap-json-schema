@@ -93,6 +93,29 @@ where a class may name abap2UI5 (`z2ui5_*`). Everything outside `src/ui` is the 
   UI5 reports the button of `z2ui5:FileUploader` as not reachable with Tab. The uploader's
   `input[type=file]` takes the focus; on UI5 1.71 the check is clean.
 
+### The demo in the browser
+
+`web/` builds the editor as a static page: abap2UI5 at the pinned commit, the validator and
+the editor are transpiled together and bundled; the ABAP runs in the browser tab, nothing is
+sent to a server. The workflow `pages` builds it, tests it in a browser and publishes it
+with GitHub Pages from `main` (https://abap-util.github.io/abap-json-schema/).
+
+```bash
+cd web
+npm ci
+npm run build                 # .deps/abap2UI5: npm ci, downport, transpile with src/; then webpack -> web/build
+npm test                      # the page in a browser: the example, a valid document, a download
+npm run serve                 # http://127.0.0.1:8081/abap-json-schema/
+```
+
+- `web/pins.json` names the app the page starts and the UI5 release it loads.
+- The build works in `.deps/abap2UI5` and leaves its `src/` as it is - the lints of `main`
+  read the same folder.
+- The smoke test (`web/scripts/smoke.mjs`) reads the texts of the editor's screen: a text
+  changed in the editor is changed there in the same commit.
+- The repository's Pages source has to be "GitHub Actions" (Settings - Pages), or the job
+  `deploy` fails on `main`. A pull request and a fork build and test, and publish nothing.
+
 ### Needed in technical-api
 
 What the classes here need and the context class lacks. Until it is added there (with its
@@ -160,6 +183,7 @@ JSON Schema Test Suite (`test_suite`, see "The test suite").
 Every workflow that lints `main` runs `npm run deps` first.
 `test_non_ui` lints the source without `src/ui` and without abap2UI5: the validator stands
 without the editor. `test_ui` runs the abap2UI5 linter and the unit tests of the editor.
+`pages` builds the demo of `web/`, tests it in a browser and, on `main`, publishes it.
 `auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
 lints it. `auto_non_ui` pushes `main` without `src/ui` to the branch `non-ui` on every push
 to `main`. Every action is pinned to a commit sha with the tag as a comment.
@@ -233,6 +257,10 @@ Choices TODO.md left open, and what was taken.
 - **A download is of an input the validator reads**: "Save schema" and "Save instance"
   validate first; a schema or a document that is no JSON gives the error and no file. A
   document with findings is saved - it is what was typed.
+- **The demo moved with the editor** (task 11.4): `web/` and the workflow `pages` of
+  app-json-schema-editor, built from this repository's `src/` and the abap2UI5 pin of
+  `.github/abap2ui5.json` - one pin for the lints, the unit tests and the page. Its address
+  is the project page of this repository.
 - **No `RAISING` for the exception** in the editor's methods: it inherits from `cx_no_check`,
   which a signature cannot name before 7.55.
 
