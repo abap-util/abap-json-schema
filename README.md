@@ -132,12 +132,25 @@ translated pattern text, and they are listed here.
 
 What is system-specific (regular expressions, UTF-8, code points) goes through a copy of the
 context class of [abap-util/technical-api](https://github.com/abap-util/technical-api), trimmed
-to what is needed. abapGit installs this repository alone.
+to what is needed. The validator - everything outside `src/ui` - needs nothing else.
 
-### Releases
+### The editor and the branches
 
-`main` runs on ABAP Cloud and on Standard ABAP from 7.50 on; the branch `702` is generated from
-it by the downport.
+The JSON Schema Editor is an abap2UI5 app in the package `src/ui` of this repository. It is the
+only part that needs something installed first:
+[abap2UI5](https://github.com/abap2UI5/abap2UI5). The validator never names the editor.
+
+| Branch | Holds | Needs |
+| --- | --- | --- |
+| `main` | The validator and the editor | abap2UI5 for the editor |
+| `non-ui` | The validator alone - `main` without `src/ui` | Nothing: abapGit installs it alone |
+| `702` | `main` downported to 7.02 | As `main` |
+
+`main` runs on ABAP Cloud and on Standard ABAP from 7.50 on. `non-ui` and `702` are generated
+from it on every push - install them, do not commit to them.
+
+> The editor is on its way into `src/ui` (phase 11 of [TODO.md](TODO.md)); until then it is
+> in [app-json-schema-editor](https://github.com/abap-util/app-json-schema-editor).
 
 ## Checked without an SAP system
 

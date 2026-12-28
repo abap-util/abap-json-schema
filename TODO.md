@@ -38,6 +38,7 @@ without further questions.
 | System calls | `zabaputil_cl_util_jsch_sys` | Only if the context class lacks a call - see `AGENTS.md`, "Needed in technical-api" |
 | Context | `zabaputil_cl_util_jsch_context` | Copy of the context class of abap-util/technical-api |
 | Exception | `zabaputil_cx_util_jsch_error` | Copy of the exception of abap-util/technical-api |
+| Editor | `zabaputil_cl_util_jsch_editor` | The abap2UI5 app: a schema and a document side by side, in `src/ui` (phase 11) |
 
 A class name has at most 30 characters (`zabaputil_cl_util_jsch_context` has exactly 30). The
 prefix can be swapped as a whole later (`npm run rename` checks that every class still lints
@@ -45,15 +46,17 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
 
 ## Rules that hold for every task
 
-1. `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branch `702` is generated. Never
-   commit to `702`, never commit downported source to `main`.
+1. `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branches `702` and `non-ui` are
+   generated. Never commit to them, never commit downported source to `main`.
 2. Never `RETURNING` together with `EXPORTING` or `CHANGING` in one method.
 3. **No SAP API in the classes.** Everything system-specific goes through
    `zabaputil_cl_util_jsch_context`. Look a call up in technical-api's `API.md` before writing
    it. A method the context class lacks is added in technical-api first; until then it lives
    in `zabaputil_cl_util_jsch_sys` and is listed in `AGENTS.md`.
-4. **No dependency.** abapGit installs this repository alone. What is taken over is a renamed
-   copy, with its notice in `LICENSES-THIRD-PARTY.txt` in the same change.
+4. **No dependency outside `src/ui`.** abapGit installs the branch `non-ui` alone. What is
+   taken over is a renamed copy, with its notice in `LICENSES-THIRD-PARTY.txt` in the same
+   change. Only the editor in `src/ui` needs abap2UI5; nothing outside `src/ui` names a class
+   of `src/ui` or of abap2UI5.
 5. **The test suite is not committed.** It is checked out at a pinned commit in a workflow.
    Small own cases go into the unit tests, written here.
 6. **Behaviour comes from the specification, not from memory**: where a keyword is unclear,
@@ -230,3 +233,40 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
 
 - [ ] **10.1 README** turned from the plan into the documentation of what exists: the API,
   the dialects and keywords, what is not supported, the numbers of the suite.
+
+## 11 - The editor
+
+The JSON Schema Editor is an abap2UI5 app. It was built in a repository of its own,
+`abap-util/app-json-schema-editor`, and moves into the package `src/ui` of this one: `main`
+holds the validator and the editor; the branch `non-ui` is `main` without `src/ui`. This phase
+does not wait for the phases above it - it changes nothing of the validator.
+
+- [x] **11.1 The package and the branch.** The package `src/ui`; `npm run non_ui` removes it;
+  `npm run lint:non_ui` lints the source outside it; the workflow `auto_non_ui` pushes `main`
+  without it to the branch `non-ui` on every push to `main`, as `auto_downport` does for
+  `702`; the workflow `test_non_ui` lints the source without `src/ui` on every pull request.
+  *Done when:* `npm test` is green with the package, and `npm run lint:non_ui` is green
+  without it.
+- [ ] **11.2 abap2UI5 in the checks.** The lints and the rename check of `main` take abap2UI5
+  at a commit pinned in `.github/`; the unit tests of the editor run in the transpiled
+  abap2UI5 of the same release, its view goes through the abap2UI5 linter. `test_non_ui` and
+  `auto_non_ui` lint without abap2UI5, so that a class of the validator that names abap2UI5
+  or the editor fails there; the transpiled unit tests of the validator and the test suite
+  leave `src/ui` out.
+  *Done when:* a class in `src/ui` that implements `z2ui5_if_app` passes every check of `main`,
+  and the same class in `src/` fails `test_non_ui`.
+- [ ] **11.3 The editor**, `zabaputil_cl_util_jsch_editor` in `src/ui`: the app of
+  app-json-schema-editor (`z2ui5_cl_jsch_editor` there) under the name of this repository.
+  A schema and a JSON document side by side, each typed or loaded from a file; "Validate"
+  lists the findings with the keyword and both locations; either input is downloaded. What
+  it took from the ui-toolkit addon (base64, UTF-8) it takes from the context class, so that
+  abap2UI5 is all `main` needs.
+  *Done when:* the app starts under the transpiled abap2UI5 with the example, a changed
+  document changes the findings, and a downloaded file holds the input.
+- [ ] **11.4 The browser demo.** `web/` of app-json-schema-editor: the app and the validator
+  transpiled and bundled into a static page, tested in a browser, published with GitHub
+  Pages by the workflow `pages`. Its notice goes into `LICENSES-THIRD-PARTY.txt`.
+  *Done when:* the page built from this repository starts the editor in a browser and its
+  smoke test passes.
+- [ ] **11.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
+  editor, the picture, the link to the demo.
