@@ -281,3 +281,9 @@ for the phases above it - it changes nothing of the validator.
   without abap2UI5; `test_non_ui` runs it on every pull request.
   *Done when:* on a copy, the downport without `src/ui` lints with 0 issues at v702, and a
   class of `src/ui` copied into `src/` fails that lint.
+- [x] **11.7 The repository's new address.** The repository is `abap2UI5-addons/app-json-schema`
+  now: the workflow `pages` publishes from that repository, the demo is at
+  https://abap2ui5-addons.github.io/app-json-schema/ and served below that sub path locally,
+  `package.json` names the new address.
+  *Done when:* the smoke test passes below the new sub path, and no file names the old
+  address of the repository or of its demo.

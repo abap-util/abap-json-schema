@@ -2,7 +2,7 @@
  * Serves ./build the way GitHub Pages serves a project page: below a sub
  * path, static files only.
  *
- *   node scripts/serve.mjs          http://127.0.0.1:8081/abap-json-schema/
+ *   node scripts/serve.mjs          http://127.0.0.1:8081/app-json-schema/
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -10,7 +10,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 
 const BUILD = fileURLToPath(new URL("../build/", import.meta.url));
-const BASE = "/abap-json-schema/";
+const BASE = "/app-json-schema/";
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",

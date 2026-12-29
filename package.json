@@ -4,13 +4,13 @@
   "description": "Validate JSON against JSON Schema purely in ABAP - checked against the official test suite",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/abap-util/abap-json-schema.git"
+    "url": "git+https://github.com/abap2UI5-addons/app-json-schema.git"
   },
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/abap-util/abap-json-schema/issues"
+    "url": "https://github.com/abap2UI5-addons/app-json-schema/issues"
   },
-  "homepage": "https://github.com/abap-util/abap-json-schema",
+  "homepage": "https://github.com/abap2UI5-addons/app-json-schema",
   "scripts": {
     "cleanup": "rm -rf .github/abaplint/output",
     "downport": "abaplint --fix .github/abaplint/abap_702.jsonc",

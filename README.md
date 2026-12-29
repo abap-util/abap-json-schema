@@ -11,7 +11,7 @@ Validate JSON against JSON Schema purely in ABAP – checked against the officia
 
 Edit a schema and a JSON document side by side and see which values fail validation.
 
-**[Try it in the browser](https://abap-util.github.io/abap-json-schema/)** without an SAP login:
+**[Try it in the browser](https://abap2ui5-addons.github.io/app-json-schema/)** without an SAP login:
 the ABAP of the validator and of the editor runs in the browser tab, nothing is sent to a server.
 
 ![The JSON Schema Editor: a schema and a document side by side, one finding below](docs/editor.png)

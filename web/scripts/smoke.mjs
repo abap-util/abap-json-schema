@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 
 const server = process.env.DEMO_URL ? null : await serve(0);
-const url = process.env.DEMO_URL || "http://127.0.0.1:" + server.address().port + "/abap-json-schema/";
+const url = process.env.DEMO_URL || "http://127.0.0.1:" + server.address().port + "/app-json-schema/";
 let browser, page;
 try {
   browser = await chromium.launch();
