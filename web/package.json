@@ -1,8 +1,8 @@
 {
-  "name": "abap-json-schema-web",
+  "name": "app-json-schema-web",
   "private": true,
   "version": "0.1.0",
-  "description": "The JSON Schema Editor of abap-json-schema as a static page",
+  "description": "The JSON Schema Editor of app-json-schema as a static page",
   "scripts": {
     "build": "node scripts/build.mjs && webpack --mode production",
     "serve": "node scripts/serve.mjs",

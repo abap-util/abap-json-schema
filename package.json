@@ -1,5 +1,5 @@
 {
-  "name": "abap-json-schema",
+  "name": "app-json-schema",
   "version": "1.0.0",
   "description": "Validate JSON against JSON Schema purely in ABAP - checked against the official test suite",
   "repository": {

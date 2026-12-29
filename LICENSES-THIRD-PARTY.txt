@@ -1,6 +1,6 @@
-Third-party work in abap-json-schema.
+Third-party work in app-json-schema.
 
-abap-json-schema is licensed under the MIT License (see LICENSE). Where the
+app-json-schema is licensed under the MIT License (see LICENSE). Where the
 work of others is in this repository - as code it was copied from, as a
 table, as a file - its notice and its licence are given here, in the same
 change that takes it over. What the classes are only checked with in a
