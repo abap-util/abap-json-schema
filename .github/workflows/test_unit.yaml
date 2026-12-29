@@ -29,6 +29,8 @@ jobs:
       with:
         node-version: '22'
     - run: npm ci
+    # abap2UI5 at the commit of .github/abap2ui5.json, for the editor in src/ui
+    - run: npm run deps
     - run: npm run downport
       if: matrix.target == '702'
     - run: npx abaplint .github/abaplint/abap_702.jsonc

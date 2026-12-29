@@ -1,0 +1,26 @@
+{
+    // The validator alone - every package but src/ui, as the branch non-ui
+    // holds it - without abap2UI5 among the dependencies: a class of the
+    // validator that names the editor or a class of abap2UI5 is unknown here.
+    "global": {
+      "files": "/../../src/**/*.*",
+      "exclude": ["/src/ui/"]
+    },
+    "dependencies": [
+      {
+        "url": "https://github.com/abapedia/steampunk-2305-api-intersect-702",
+        "folder": "/deps",
+        "files": "/src/**/*.*"
+      }
+    ],
+    "syntax": {
+      "version": "v750",
+      "errorNamespace": "."
+    },
+    "rules": {
+      "check_syntax": true,
+      "implement_methods": true,
+      "parser_error": true,
+      "unknown_types": true
+    }
+  }

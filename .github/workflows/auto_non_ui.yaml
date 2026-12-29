@@ -1,0 +1,41 @@
+name: auto_non_ui
+
+on:
+  push:
+    branches: [main]
+
+# pushes main without the editor (src/ui) to the branch non-ui
+permissions:
+  contents: write
+
+concurrency:
+  group: auto_non_ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auto_non_ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Set up Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '22'
+
+    - run: npm ci
+    - run: npm run non_ui
+
+    - name: Run abaplint on the source without the editor and without abap2UI5
+      run: npm run lint:non_ui
+
+    - name: Push the source without the editor to the branch non-ui
+      run: |
+        git config user.name 'github-actions[bot]'
+        git config user.email 'github-actions[bot]@users.noreply.github.com'
+        git checkout -B non-ui
+        git add src
+        git diff --staged --quiet || git commit -m "$GITHUB_SHA without the editor"
+        git push --force origin non-ui

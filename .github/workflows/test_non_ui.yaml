@@ -1,0 +1,31 @@
+name: test_non_ui
+
+# The validator without the editor and without abap2UI5, as auto_non_ui
+# pushes it to the branch non-ui: a class outside src/ui that names a class
+# of src/ui or of abap2UI5 fails here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test_non_ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test_non_ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '22'
+    - run: npm ci
+    - run: npm run non_ui
+    # no "npm run deps": abap2UI5 is not there, as on a system with the branch alone
+    - run: npm run lint:non_ui
