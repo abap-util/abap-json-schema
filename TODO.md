@@ -46,14 +46,16 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
 
 ## Rules that hold for every task
 
-1. `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branches `702` and `non-ui` are
-   generated. Never commit to them, never commit downported source to `main`.
+1. `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branches `702`, `main-non-ui`
+   and `702-non-ui` are generated. Never commit to them, never commit downported source to
+   `main`.
 2. Never `RETURNING` together with `EXPORTING` or `CHANGING` in one method.
 3. **No SAP API in the classes.** Everything system-specific goes through
    `zabaputil_cl_util_jsch_context`. Look a call up in technical-api's `API.md` before writing
    it. A method the context class lacks is added in technical-api first; until then it lives
    in `zabaputil_cl_util_jsch_sys` and is listed in `AGENTS.md`.
-4. **No dependency outside `src/ui`.** abapGit installs the branch `non-ui` alone. What is
+4. **No dependency outside `src/ui`.** abapGit installs the branches `main-non-ui` and
+   `702-non-ui` alone. What is
    taken over is a renamed copy, with its notice in `LICENSES-THIRD-PARTY.txt` in the same
    change. Only the editor in `src/ui` needs abap2UI5; nothing outside `src/ui` names a class
    of `src/ui` or of abap2UI5.
@@ -238,8 +240,9 @@ after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`) - so build with
 
 The JSON Schema Editor is an abap2UI5 app. It was built in a repository of its own,
 `abap-util/app-json-schema-editor`, and moves into the package `src/ui` of this one: `main`
-holds the validator and the editor; the branch `non-ui` is `main` without `src/ui`. This phase
-does not wait for the phases above it - it changes nothing of the validator.
+holds the validator and the editor; the branches `main-non-ui` and `702-non-ui` are `main` and
+`702` without `src/ui` (task 11.6; one branch `non-ui` until then). This phase does not wait
+for the phases above it - it changes nothing of the validator.
 
 - [x] **11.1 The package and the branch.** The package `src/ui`; `npm run non_ui` removes it;
   `npm run lint:non_ui` lints the source outside it; the workflow `auto_non_ui` pushes `main`
@@ -271,3 +274,10 @@ does not wait for the phases above it - it changes nothing of the validator.
   smoke test passes.
 - [x] **11.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
   editor, the picture, the link to the demo.
+- [x] **11.6 A branch without the editor for each release line.** `main-non-ui` is `main`
+  without `src/ui` (the branch `non-ui` of task 11.1 under its new name, pushed by
+  `auto_non_ui`); `702-non-ui` is `702` without `src/ui`, pushed by `auto_downport` right
+  after `702`. `npm run lint:non_ui_702` lints downported source without `src/ui` and
+  without abap2UI5; `test_non_ui` runs it on every pull request.
+  *Done when:* on a copy, the downport without `src/ui` lints with 0 issues at v702, and a
+  class of `src/ui` copied into `src/` fails that lint.

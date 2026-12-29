@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 
-# pushes main without the editor (src/ui) to the branch non-ui
+# pushes main without the editor (src/ui) to the branch main-non-ui
 permissions:
   contents: write
 
@@ -31,11 +31,11 @@ jobs:
     - name: Run abaplint on the source without the editor and without abap2UI5
       run: npm run lint:non_ui
 
-    - name: Push the source without the editor to the branch non-ui
+    - name: Push the source without the editor to the branch main-non-ui
       run: |
         git config user.name 'github-actions[bot]'
         git config user.email 'github-actions[bot]@users.noreply.github.com'
-        git checkout -B non-ui
+        git checkout -B main-non-ui
         git add src
         git diff --staged --quiet || git commit -m "$GITHUB_SHA without the editor"
-        git push --force origin non-ui
+        git push --force origin main-non-ui
