@@ -28,7 +28,7 @@ const classes = (fs.existsSync(ui) ? fs.readdirSync(ui) : [])
   .filter((file) => file.endsWith('.clas.testclasses.abap'))
   .map((file) => file.split('.')[0]);
 if (classes.length === 0) {
-  // the branch non-ui, or a package without a tested class
+  // a branch without the editor, or a package without a tested class
   console.log('unit-ui: no test include in src/ui - nothing to run');
   process.exit(0);
 }

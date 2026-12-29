@@ -149,15 +149,17 @@ only part that needs something installed first:
 | Branch | Holds | Needs |
 | --- | --- | --- |
 | `main` | The validator and the editor | abap2UI5 for the editor |
-| `non-ui` | The validator alone - `main` without `src/ui` | Nothing: abapGit installs it alone |
 | `702` | `main` downported to 7.02 | As `main` |
+| `main-non-ui` | The validator alone - `main` without `src/ui` | Nothing: abapGit installs it alone |
+| `702-non-ui` | The validator alone, downported - `702` without `src/ui` | Nothing: abapGit installs it alone |
 
-`main` runs on ABAP Cloud and on Standard ABAP from 7.50 on. `non-ui` and `702` are generated
+`main` runs on ABAP Cloud and on Standard ABAP from 7.50 on. The other three are generated
 from it on every push - install them, do not commit to them.
 
 **Install** with [abapGit](https://abapgit.org):
 
-- the validator alone: this repository, branch `non-ui`;
+- the validator alone: this repository, branch `main-non-ui` (`702-non-ui` on a release
+  before 7.50);
 - the validator and the editor: [abap2UI5](https://github.com/abap2UI5/abap2UI5) first, then
   this repository, branch `main` (`702` on a release before 7.50).
 
@@ -180,8 +182,8 @@ The demo above is the same app, built by the workflow `pages` from `web/`.
 
 - abaplint at 7.50, as ABAP Cloud and downported to 7.02; the ABAP Unit tests under the
   transpiler, as `main` ships and after the downport.
-- The validator once more without the editor and without abap2UI5, as the branch `non-ui`
-  holds it.
+- The validator once more without the editor and without abap2UI5, as the branches
+  `main-non-ui` and `702-non-ui` hold it.
 - The editor: its view through the abap2UI5 linter against UI5 1.71, its unit tests in the
   transpiled abap2UI5, and the built demo page in a browser.
 - **The official [JSON Schema Test Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)**
@@ -269,8 +271,8 @@ JavaScript engine, not on PCRE (see above).
    test suite.
 9. **Performance** on large documents and large schemas.
 10. **Documentation**: this file turned from a plan into the documentation of what exists.
-11. **The editor**: the abap2UI5 app in `src/ui`, the branch `non-ui` without it, the demo
-    in the browser. Done, beside the phases above.
+11. **The editor**: the abap2UI5 app in `src/ui`, the branches `main-non-ui` and `702-non-ui`
+    without it, the demo in the browser. Done, beside the phases above.
 
 ## Open questions
 

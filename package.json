@@ -22,6 +22,7 @@
     "lint": "abaplint ./abaplint.jsonc",
     "lint:cloud": "abaplint .github/abaplint/abap_cloud.jsonc",
     "lint:non_ui": "abaplint .github/abaplint/non_ui.jsonc",
+    "lint:non_ui_702": "abaplint .github/abaplint/non_ui_702.jsonc",
     "lint:ui": "abap2ui5lint",
     "deps": "node .github/scripts/deps.mjs",
     "check": "npm run deps && npm run lint && npm run lint:cloud && npm run lint:non_ui && npm run lint:ui && npm run rename",

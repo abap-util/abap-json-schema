@@ -1,5 +1,5 @@
 {
-    // The validator alone - every package but src/ui, as the branch non-ui
+    // The validator alone - every package but src/ui, as the branch main-non-ui
     // holds it - without abap2UI5 among the dependencies: a class of the
     // validator that names the editor or a class of abap2UI5 is unknown here.
     "global": {

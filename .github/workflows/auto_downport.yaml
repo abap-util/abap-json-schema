@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
 
-# pushes the downported source to the branch 702
+# pushes the downported source to the branch 702 and, without the editor
+# (src/ui), to the branch 702-non-ui
 permissions:
   contents: write
 
@@ -41,3 +42,16 @@ jobs:
         git add src
         git diff --staged --quiet || git commit -m "Downport of $GITHUB_SHA to 7.02"
         git push --force origin 702
+
+    # 702-non-ui is 702 without src/ui: the same downport, the editor removed
+    - run: npm run non_ui
+
+    - name: Run abaplint on the downported code without the editor and without abap2UI5
+      run: npm run lint:non_ui_702
+
+    - name: Push the downported source without the editor to the branch 702-non-ui
+      run: |
+        git checkout -B 702-non-ui
+        git add src
+        git diff --staged --quiet || git commit -m "Downport of $GITHUB_SHA to 7.02 without the editor"
+        git push --force origin 702-non-ui

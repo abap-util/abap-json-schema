@@ -1,0 +1,26 @@
+{
+    // The validator alone after the downport - every package but src/ui, as the
+    // branch 702-non-ui holds it - without abap2UI5 among the dependencies.
+    // Run it on downported source: npm run downport first, on a copy.
+    "global": {
+      "files": "/../../src/**/*.*",
+      "exclude": ["/src/ui/"]
+    },
+    "dependencies": [
+      {
+        "url": "https://github.com/open-abap/open-abap-core",
+        "folder": "/deps",
+        "files": "/src/**/*.*"
+      }
+    ],
+    "syntax": {
+      "version": "v702",
+      "errorNamespace": "."
+    },
+    "rules": {
+      "check_syntax": true,
+      "implement_methods": true,
+      "parser_error": true,
+      "unknown_types": true
+    }
+  }
