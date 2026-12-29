@@ -12,7 +12,7 @@ CLASS zabaputil_cl_util_jsch DEFINITION
   PUBLIC SECTION.
 
     "! The name of the package, for a caller that asks what is installed
-    CONSTANTS product TYPE string VALUE `abap-json-schema`.
+    CONSTANTS product TYPE string VALUE `app-json-schema`.
 
     "! The dialects, by the URI of their meta-schema
     CONSTANTS:

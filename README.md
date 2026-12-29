@@ -1,4 +1,4 @@
-# abap-json-schema
+# app-json-schema
 
 Validate JSON against JSON Schema purely in ABAP – checked against the official test suite.
 

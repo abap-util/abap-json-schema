@@ -287,3 +287,9 @@ for the phases above it - it changes nothing of the validator.
   `package.json` names the new address.
   *Done when:* the smoke test passes below the new sub path, and no file names the old
   address of the repository or of its demo.
+- [x] **11.8 The repository's new name inside it.** `app-json-schema` instead of `abap-json-schema`: the title
+  of the README, the package name, the constant `product` of the facade with its test, the
+  name in `.abapgit.xml` and in `LICENSES-THIRD-PARTY.txt`; the copyright line of `LICENSE`
+  names `abap2UI5-addons`. The classes keep their names, and the links to
+  `abap-util/technical-api` stay - that repository did not move.
+  *Done when:* `npm test` is green and no file names the repository by its old name.

@@ -17,7 +17,7 @@ CLASS ltcl_jsch IMPLEMENTATION.
 
   METHOD product.
 
-    cl_abap_unit_assert=>assert_equals( exp = `abap-json-schema`
+    cl_abap_unit_assert=>assert_equals( exp = `app-json-schema`
                                         act = zabaputil_cl_util_jsch=>product ).
 
   ENDMETHOD.
