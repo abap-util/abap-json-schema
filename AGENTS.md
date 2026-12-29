@@ -107,14 +107,14 @@ where a class may name abap2UI5 (`z2ui5_*`). Everything outside `src/ui` is the 
 `web/` builds the editor as a static page: abap2UI5 at the pinned commit, the validator and
 the editor are transpiled together and bundled; the ABAP runs in the browser tab, nothing is
 sent to a server. The workflow `pages` builds it, tests it in a browser and publishes it
-with GitHub Pages from `main` (https://abap-util.github.io/abap-json-schema/).
+with GitHub Pages from `main` (https://abap2ui5-addons.github.io/app-json-schema/).
 
 ```bash
 cd web
 npm ci
 npm run build                 # .deps/abap2UI5: npm ci, downport, transpile with src/; then webpack -> web/build
 npm test                      # the page in a browser: the example, a valid document, a download
-npm run serve                 # http://127.0.0.1:8081/abap-json-schema/
+npm run serve                 # http://127.0.0.1:8081/app-json-schema/
 ```
 
 - `web/pins.json` names the app the page starts and the UI5 release it loads.
@@ -122,6 +122,10 @@ npm run serve                 # http://127.0.0.1:8081/abap-json-schema/
   read the same folder.
 - The smoke test (`web/scripts/smoke.mjs`) reads the texts of the editor's screen: a text
   changed in the editor is changed there in the same commit.
+- The page is published below the repository's name, and the workflow publishes only from
+  the repository it names (`github.repository`): when the repository is renamed or moved,
+  change the two conditions in `pages.yaml`, the sub path in `web/scripts/` and the links
+  in the same commit - otherwise the job `deploy` is skipped without an error.
 - The repository's Pages source has to be "GitHub Actions" (Settings - Pages), or the job
   `deploy` fails on `main`. A pull request and a fork build and test, and publish nothing.
 
