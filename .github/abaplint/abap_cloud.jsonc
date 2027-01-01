@@ -10,6 +10,13 @@
         "folder": "/../../.deps/abap2UI5",
         "files": "/src/0[0-2]/**/*.*"
       },
+      // the editor's unit tests drive it with z2ui5_cl_frontend_sim; deps.mjs
+      // fetches the commit of .github/headless-frontend.json into the folder
+      {
+        "url": "https://github.com/abap2UI5/headless-frontend",
+        "folder": "/../../.deps/headless-frontend",
+        "files": "/src/**/*.*"
+      },
       {
         "url": "https://github.com/abapedia/steampunk-2305-api-intersect-702",
         "folder": "/deps",

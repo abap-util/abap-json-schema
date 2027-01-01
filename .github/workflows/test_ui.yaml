@@ -1,7 +1,8 @@
 name: test_ui
 
 # The editor in src/ui: its view against the oldest UI5 abap2UI5 runs on,
-# and its unit tests in the transpiled abap2UI5 of .github/abap2ui5.json.
+# and its unit tests in the transpiled abap2UI5 of .github/abap2ui5.json, driven
+# with the simulator of abap2UI5/headless-frontend (.github/headless-frontend.json).
 
 on:
   push:

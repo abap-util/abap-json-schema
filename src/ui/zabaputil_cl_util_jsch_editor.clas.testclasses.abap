@@ -1,11 +1,14 @@
 CLASS ltcl_editor DEFINITION DEFERRED.
 CLASS zabaputil_cl_util_jsch_editor DEFINITION LOCAL FRIENDS ltcl_editor.
 
+" The editor driven through the framework by z2ui5_cl_frontend_sim of
+" abap2UI5/headless-frontend. Every roundtrip of the simulator saves the app
+" as a draft in the framework's draft table, hence the risk level.
 CLASS ltcl_editor DEFINITION FINAL
-  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+  FOR TESTING RISK LEVEL DANGEROUS DURATION SHORT.
 
   PRIVATE SECTION.
-    DATA mo_test TYPE REF TO z2ui5_cl_ui5_test.
+    DATA mo_test TYPE REF TO z2ui5_cl_frontend_sim.
 
     METHODS setup.
 
@@ -51,14 +54,14 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD setup.
 
-    mo_test = z2ui5_cl_ui5_test=>start( NEW zabaputil_cl_util_jsch_editor( ) ).
+    mo_test = z2ui5_cl_frontend_sim=>start_instance( NEW zabaputil_cl_util_jsch_editor( ) ).
 
   ENDMETHOD.
 
   METHOD app.
 
     " the instance of the last roundtrip - an older one is a dead copy
-    result = CAST #( mo_test->app( ) ).
+    result = CAST #( mo_test->get_app_instance( ) ).
 
   ENDMETHOD.
 
@@ -72,9 +75,9 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD downloaded.
 
-    " the response is read as text: the table types of the harness have no
+    " the response is read as text: the table types of the simulator have no
     " form the 7.02 lint of this repository can read
-    DATA(lv_response) = mo_test->response( ).
+    DATA(lv_response) = mo_test->get_response_json( ).
     DATA(lv_prefix) = |data:{ mime_type };base64,|.
 
     cl_abap_unit_assert=>assert_true( xsdbool( lv_response CS z2ui5_if_client=>cs_event-download_b64_file
@@ -104,16 +107,17 @@ CLASS ltcl_editor IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `/properties/quantity/minimum`
                                         act = lo_app->t_error[ 1 ]-keyword_location ).
     cl_abap_unit_assert=>assert_true( xsdbool( lo_app->status CS `1 validation findings` ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( mo_test->view_xml( ) CS `JSON Schema Editor`
-                                           AND mo_test->view_xml( ) CS `Validation findings` ) ).
+    DATA(lv_view) = mo_test->get_view( z2ui5_if_client=>cs_view-main ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_view CS `JSON Schema Editor`
+                                           AND lv_view CS `Validation findings` ) ).
 
   ENDMETHOD.
 
   METHOD validates_a_changed_document.
 
     " the user types a quantity the schema allows
-    mo_test->set_model( path = `/DOCUMENT`
-                        val  = `{"order":"4500004711","quantity":2}` )->event( `VALIDATE` ).
+    mo_test->set_value( name  = `DOCUMENT`
+                        value = `{"order":"4500004711","quantity":2}` )->click( `VALIDATE` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `Success`
@@ -123,8 +127,8 @@ CLASS ltcl_editor IMPLEMENTATION.
     cl_abap_unit_assert=>assert_initial( lo_app->t_error ).
 
     " and one that misses a required member as well
-    mo_test->set_model( path = `/DOCUMENT`
-                        val  = `{"quantity":0}` )->event( `VALIDATE` ).
+    mo_test->set_value( name  = `DOCUMENT`
+                        value = `{"quantity":0}` )->click( `VALIDATE` ).
     lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lo_app->t_error ) ).
@@ -134,7 +138,7 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD uses_the_valid_example.
 
-    mo_test->event( `DOCUMENT_VALID` ).
+    mo_test->click( `DOCUMENT_VALID` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `{"order":"4500004711","quantity":5}`
@@ -146,8 +150,8 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD validates_a_changed_schema.
 
-    mo_test->set_model( path = `/SCHEMA`
-                        val  = `{"type":"object","properties":{"quantity":{"minimum":0}}}` )->event( `VALIDATE` ).
+    mo_test->set_value( name  = `SCHEMA`
+                        value = `{"type":"object","properties":{"quantity":{"minimum":0}}}` )->click( `VALIDATE` ).
 
     cl_abap_unit_assert=>assert_equals( exp = `Success`
                                         act = app( )->status_type ).
@@ -156,10 +160,10 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD loads_a_schema_file.
 
-    mo_test->set_model( path = `/UPLOAD`
-                        val  = data_url( `{"type":"array"}` ) ).
-    mo_test->set_model( path = `/UPLOAD_NAME`
-                        val  = `list.schema.json` )->event( `SCHEMA_LOAD` ).
+    mo_test->set_value( name  = `UPLOAD`
+                        value = data_url( `{"type":"array"}` ) ).
+    mo_test->set_value( name  = `UPLOAD_NAME`
+                        value = `list.schema.json` )->click( `SCHEMA_LOAD` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `{"type":"array"}`
@@ -176,8 +180,8 @@ CLASS ltcl_editor IMPLEMENTATION.
   METHOD loads_a_document_file.
 
     " UTF-8 beyond ASCII comes through
-    mo_test->set_model( path = `/UPLOAD`
-                        val  = data_url( `{"order":"Bestellung für Köln","quantity":3}` ) )->event( `DOCUMENT_LOAD` ).
+    mo_test->set_value( name  = `UPLOAD`
+                        value = data_url( `{"order":"Bestellung für Köln","quantity":3}` ) )->click( `DOCUMENT_LOAD` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `{"order":"Bestellung für Köln","quantity":3}`
@@ -189,7 +193,7 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD refuses_a_large_file.
 
-    " on the method itself: a roundtrip of the harness does not carry a
+    " on the method itself: a roundtrip of the simulator does not carry a
     " model of this size under the transpiler
     DATA(lo_app) = NEW zabaputil_cl_util_jsch_editor( ).
     lo_app->upload = repeat( val = `A`
@@ -209,8 +213,8 @@ CLASS ltcl_editor IMPLEMENTATION.
 
     " an empty file is no JSON document: an error, and the uploader is
     " empty again
-    mo_test->set_model( path = `/UPLOAD`
-                        val  = `data:application/json;base64,` )->event( `DOCUMENT_LOAD` ).
+    mo_test->set_value( name  = `UPLOAD`
+                        value = `data:application/json;base64,` )->click( `DOCUMENT_LOAD` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `Error`
@@ -222,8 +226,8 @@ CLASS ltcl_editor IMPLEMENTATION.
   METHOD refuses_bytes_that_are_no_text.
 
     " 0xFF 0xFE 0xFD is no UTF-8
-    mo_test->set_model( path = `/UPLOAD`
-                        val  = `data:application/octet-stream;base64,//79` )->event( `SCHEMA_LOAD` ).
+    mo_test->set_value( name  = `UPLOAD`
+                        value = `data:application/octet-stream;base64,//79` )->click( `SCHEMA_LOAD` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `Error`
@@ -234,8 +238,8 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD says_what_is_no_json.
 
-    mo_test->set_model( path = `/DOCUMENT`
-                        val  = `[` )->event( `VALIDATE` ).
+    mo_test->set_value( name  = `DOCUMENT`
+                        value = `[` )->click( `VALIDATE` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `Error`
@@ -247,8 +251,8 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD saves_the_schema.
 
-    mo_test->set_model( path = `/SCHEMA`
-                        val  = `{"type":"object"}` )->event( `SCHEMA_SAVE` ).
+    mo_test->set_value( name  = `SCHEMA`
+                        value = `{"type":"object"}` )->click( `SCHEMA_SAVE` ).
 
     cl_abap_unit_assert=>assert_equals( exp = `{"type":"object"}`
                                         act = downloaded( file_name = `schema.json`
@@ -259,7 +263,7 @@ CLASS ltcl_editor IMPLEMENTATION.
   METHOD saves_the_document.
 
     " a document with findings is saved as well: it is what was typed
-    mo_test->event( `DOCUMENT_SAVE` ).
+    mo_test->click( `DOCUMENT_SAVE` ).
 
     cl_abap_unit_assert=>assert_equals( exp = `{"order":"4500004711","quantity":0}`
                                         act = downloaded( file_name = `instance.json`
@@ -269,10 +273,10 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD saves_nothing_it_cannot_read.
 
-    mo_test->set_model( path = `/DOCUMENT`
-                        val  = `{"order":` )->event( `DOCUMENT_SAVE` ).
+    mo_test->set_value( name  = `DOCUMENT`
+                        value = `{"order":` )->click( `DOCUMENT_SAVE` ).
 
-    DATA(lv_response) = mo_test->response( ).
+    DATA(lv_response) = mo_test->get_response_json( ).
     cl_abap_unit_assert=>assert_false( xsdbool( lv_response CS z2ui5_if_client=>cs_event-download_b64_file ) ).
     cl_abap_unit_assert=>assert_equals( exp = `Error`
                                         act = app( )->status_type ).
@@ -281,14 +285,14 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD example_again.
 
-    mo_test->set_model( path = `/DOCUMENT`
-                        val  = `{}` ).
-    mo_test->set_model( path = `/SCHEMA`
-                        val  = `{}` )->event( `VALIDATE` ).
+    mo_test->set_value( name  = `DOCUMENT`
+                        value = `{}` ).
+    mo_test->set_value( name  = `SCHEMA`
+                        value = `{}` )->click( `VALIDATE` ).
     cl_abap_unit_assert=>assert_equals( exp = `Success`
                                         act = app( )->status_type ).
 
-    mo_test->event( `EXAMPLE` ).
+    mo_test->click( `EXAMPLE` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `{"order":"4500004711","quantity":0}`

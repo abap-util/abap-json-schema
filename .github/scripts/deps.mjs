@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 /*
- * deps - abap2UI5 at the commit of .github/abap2ui5.json, into .deps/abap2UI5.
+ * deps - what the editor in src/ui is checked against, into .deps/:
  *
- * The editor in src/ui is an abap2UI5 app, so the lints of main need the
- * classes of abap2UI5 to check it against. The abaplint configurations name
- * the folder .deps/abap2UI5 as a dependency; this script fills it with the
- * pinned commit, so that a check does not change with abap2UI5's main.
- * Without it abaplint clones the default branch itself.
+ *   .deps/abap2UI5            abap2UI5 at the commit of .github/abap2ui5.json
+ *   .deps/headless-frontend   abap2UI5/headless-frontend at the commit of
+ *                             .github/headless-frontend.json
+ *
+ * The editor is an abap2UI5 app, and its unit tests drive it with
+ * z2ui5_cl_frontend_sim of headless-frontend, so the lints of main need the
+ * classes of both to check it against. The abaplint configurations name the
+ * two folders as dependencies; this script fills them with the pinned
+ * commits, so that a check does not change with a default branch. Without
+ * it abaplint clones the default branches itself.
  *
  *   node .github/scripts/deps.mjs
  */
@@ -16,22 +21,31 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { url, commit } = JSON.parse(fs.readFileSync(path.join(ROOT, '.github', 'abap2ui5.json'), 'utf8'));
-const dir = path.join(ROOT, '.deps', 'abap2UI5');
-const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
-if (!fs.existsSync(path.join(dir, '.git'))) {
-  fs.mkdirSync(dir, { recursive: true });
-  git('init', '-q');
+// folder under .deps/ -> the file that pins it
+const PINS = {
+  abap2UI5: 'abap2ui5.json',
+  'headless-frontend': 'headless-frontend.json',
+};
+
+for (const [name, pin] of Object.entries(PINS)) {
+  const { url, commit } = JSON.parse(fs.readFileSync(path.join(ROOT, '.github', pin), 'utf8'));
+  const dir = path.join(ROOT, '.deps', name);
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+
+  if (!fs.existsSync(path.join(dir, '.git'))) {
+    fs.mkdirSync(dir, { recursive: true });
+    git('init', '-q');
+  }
+  let head = '';
+  try {
+    head = git('rev-parse', 'HEAD');
+  } catch {
+    // nothing checked out yet
+  }
+  if (head !== commit) {
+    git('fetch', '-q', '--depth=1', url, commit);
+    git('checkout', '-q', '--detach', 'FETCH_HEAD');
+  }
+  console.log(`deps: ${name} at ${commit}`);
 }
-let head = '';
-try {
-  head = git('rev-parse', 'HEAD');
-} catch {
-  // nothing checked out yet
-}
-if (head !== commit) {
-  git('fetch', '-q', '--depth=1', url, commit);
-  git('checkout', '-q', '--detach', 'FETCH_HEAD');
-}
-console.log(`deps: abap2UI5 at ${commit}`);
