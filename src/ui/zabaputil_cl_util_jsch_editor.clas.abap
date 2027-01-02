@@ -81,26 +81,28 @@ ENDCLASS.
 CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
 
   METHOD z2ui5_if_app~main.
+          DATA lx_error TYPE REF TO zabaputil_cx_util_jsch_error.
 
     me->client = client.
-    IF client->check_on_init( ).
+    IF client->check_on_init( ) IS NOT INITIAL.
       example( ).
       TRY.
           validate( ).
-        CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+        CATCH zabaputil_cx_util_jsch_error INTO lx_error.
           status_type = `Error`.
           status      = lx_error->get_text( ).
       ENDTRY.
       view_display( ).
-    ELSEIF client->check_on_navigated( ).
+    ELSEIF client->check_on_navigated( ) IS NOT INITIAL.
       view_display( ).
-    ELSEIF client->check_on_event( ).
+    ELSEIF client->check_on_event( ) IS NOT INITIAL.
       on_event( ).
     ENDIF.
 
   ENDMETHOD.
 
   METHOD on_event.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_jsch_error.
 
     TRY.
         CASE client->get_event( ).
@@ -130,7 +132,7 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
                       mime_type = `application/json`
                       file_name = `instance.json` ).
         ENDCASE.
-      CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+      CATCH zabaputil_cx_util_jsch_error INTO lx_error.
         status_type = `Error`.
         status      = lx_error->get_text( ).
         CLEAR t_error.
@@ -158,9 +160,10 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD validate.
+    DATA lo_result TYPE REF TO zabaputil_cl_util_jsch_result.
 
     CLEAR t_error.
-    DATA(lo_result) = zabaputil_cl_util_jsch=>create( schema )->validate( document ).
+    lo_result = zabaputil_cl_util_jsch=>create( schema )->validate( document ).
     t_error = lo_result->errors( ).
 
     IF lo_result->is_valid( ) = abap_true.
@@ -187,18 +190,34 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
 
   METHOD download.
 
-    DATA(lv_base64) = zabaputil_cl_util_jsch_context=>conv_encode_x_base64(
+    DATA lv_base64 TYPE string.
+    DATA temp11 TYPE string_table.
+    DATA temp1 LIKE LINE OF temp11.
+    lv_base64 = zabaputil_cl_util_jsch_context=>conv_encode_x_base64(
                           zabaputil_cl_util_jsch_context=>conv_get_xstring_by_string( text ) ).
 
+    CLEAR temp11.
+    temp1 = |data:{ mime_type };base64,{ lv_base64 }|.
+    INSERT temp1 INTO TABLE temp11.
+    INSERT file_name INTO TABLE temp11.
     client->follow_up_action( val   = z2ui5_if_client=>cs_event-download_b64_file
-                              t_arg = VALUE #( ( |data:{ mime_type };base64,{ lv_base64 }| )
-                                               ( file_name ) ) ).
+                              t_arg = temp11 ).
 
   ENDMETHOD.
 
   METHOD view_display.
 
-    DATA(view) = z2ui5_cl_ui5_view_builder=>factory(
+    DATA view TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA page TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA bar TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA body TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA grid TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA left TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA right TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA table TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA columns TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA cells TYPE REF TO z2ui5_cl_ui5_view_builder.
+    view = z2ui5_cl_ui5_view_builder=>factory(
         )->ele( n = `View` ns = `mvc`
             )->a( n = `xmlns`        v = `sap.m`
             )->a( n = `xmlns:mvc`    v = `sap.ui.core.mvc`
@@ -207,12 +226,12 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
             )->a( n = `displayBlock` v = `true`
             )->a( n = `height`       v = `100%` ).
 
-    DATA(page) = view->ele( `Page`
+    page = view->ele( `Page`
         )->a( n = `title`          v = `JSON Schema Editor`
         )->a( n = `showNavButton`  b = client->check_app_prev_stack( )
         )->a( n = `navButtonPress` v = client->_event_nav_app_leave( ) ).
 
-    DATA(bar) = page->ele( `subHeader`
+    bar = page->ele( `subHeader`
         )->ele( `OverflowToolbar` ).
     bar->tag( `Button`
         )->a( n = `text`  v = `Example`
@@ -233,7 +252,7 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
         )->a( n = `type`  v = `Emphasized`
         )->a( n = `press` v = client->_event( cs_event-validate ) ).
 
-    DATA(body) = page->ele( `VBox`
+    body = page->ele( `VBox`
         )->a( n = `class` v = `sapUiResponsiveContentPadding` ).
 
     body->tag( `MessageStrip`
@@ -242,13 +261,13 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
         )->a( n = `showIcon` v = `true`
         )->a( n = `class`    v = `sapUiSmallMarginBottom` ).
 
-    DATA(grid) = body->ele( n = `Grid` ns = `l`
+    grid = body->ele( n = `Grid` ns = `l`
         )->a( n = `defaultSpan`    v = `XL6 L6 M12 S12`
         )->a( n = `hSpacing`       v = `1`
         )->a( n = `vSpacing`       v = `1`
         )->a( n = `containerQuery` v = `true` ).
 
-    DATA(left) = grid->ele( `Panel`
+    left = grid->ele( `Panel`
         )->a( n = `headerText` v = `Schema / Draft 2020-12` ).
     left->tag( n = `FileUploader` ns = `z2ui5`
         )->a( n = `value`             v = client->_bind( upload )
@@ -269,7 +288,7 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
         )->a( n = `width` v = `100%`
         )->a( n = `rows`  v = `16` ).
 
-    DATA(right) = grid->ele( `Panel`
+    right = grid->ele( `Panel`
         )->a( n = `headerText` v = `JSON instance` ).
     right->tag( n = `FileUploader` ns = `z2ui5`
         )->a( n = `value`             v = client->_bind( upload )
@@ -298,13 +317,13 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
         )->a( n = `level` v = `H3`
         )->a( n = `class` v = `sapUiSmallMarginTop` ).
 
-    DATA(table) = body->ele( `Table`
+    table = body->ele( `Table`
         )->a( n = `items`            v = client->_bind( t_error )
         )->a( n = `noDataText`       v = `No findings`
         )->a( n = `growing`          v = `true`
         )->a( n = `growingThreshold` v = `30` ).
 
-    DATA(columns) = table->ele( `columns` ).
+    columns = table->ele( `columns` ).
     columns->ele( `Column`
         )->tag( `Text`
             )->a( n = `text` v = `Message` ).
@@ -324,7 +343,7 @@ CLASS zabaputil_cl_util_jsch_editor IMPLEMENTATION.
         )->tag( `Text`
             )->a( n = `text` v = `Schema path` ).
 
-    DATA(cells) = table->ele( `items`
+    cells = table->ele( `items`
         )->ele( `ColumnListItem`
             )->ele( `cells` ).
     cells->tag( `Text`

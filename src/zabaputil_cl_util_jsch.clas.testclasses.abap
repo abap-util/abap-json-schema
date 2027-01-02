@@ -23,13 +23,24 @@ CLASS ltcl_jsch IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD boolean_schemas.
+    DATA lo_result TYPE REF TO zabaputil_cl_util_jsch_result.
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    DATA ls_error LIKE LINE OF lt_error.
+    FIELD-SYMBOLS <temp1> LIKE LINE OF lt_error.
+    DATA temp2 LIKE sy-tabix.
 
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_jsch=>create( `true` )->is_valid( `{"name":"ACME GmbH"}` ) ).
 
-    DATA(lo_result) = zabaputil_cl_util_jsch=>create( `false` )->validate( `null` ).
+    lo_result = zabaputil_cl_util_jsch=>create( `false` )->validate( `null` ).
     cl_abap_unit_assert=>assert_false( lo_result->is_valid( ) ).
-    DATA(lt_error) = lo_result->errors( ).
-    DATA(ls_error) = lt_error[ 1 ].
+    lt_error = lo_result->errors( ).
+    temp2 = sy-tabix.
+    READ TABLE lt_error INDEX 1 ASSIGNING <temp1>.
+    sy-tabix = temp2.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_error = <temp1>.
     cl_abap_unit_assert=>assert_equals( exp = ``
                                         act = ls_error-instance_location ).
     cl_abap_unit_assert=>assert_equals( exp = ``
@@ -41,7 +52,8 @@ CLASS ltcl_jsch IMPLEMENTATION.
 
   METHOD empty_schema.
 
-    DATA(lo_schema) = zabaputil_cl_util_jsch=>create( `{}` ).
+    DATA lo_schema TYPE REF TO zabaputil_cl_util_jsch.
+    lo_schema = zabaputil_cl_util_jsch=>create( `{}` ).
     cl_abap_unit_assert=>assert_true( lo_schema->is_valid( `1` ) ).
     cl_abap_unit_assert=>assert_true( lo_schema->is_valid( `[1,"a",null,{"b":false}]` ) ).
 
@@ -97,19 +109,31 @@ CLASS ltcl_jsch IMPLEMENTATION.
   METHOD readme_example.
 
     " compile the schema once
-    DATA(lo_schema) = zabaputil_cl_util_jsch=>create(
+    DATA lo_schema TYPE REF TO zabaputil_cl_util_jsch.
+    DATA lo_result TYPE REF TO zabaputil_cl_util_jsch_result.
+    DATA lt_error TYPE zabaputil_cl_util_jsch_result=>ty_t_error.
+    DATA ls_error LIKE LINE OF lt_error.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_error.
+    DATA temp4 LIKE sy-tabix.
+    lo_schema = zabaputil_cl_util_jsch=>create(
       `{"type":"object","required":["name","vat_id"],` &&
       ` "properties":{"name":{"type":"string","minLength":1},` &&
       `              "vat_id":{"type":"string","pattern":"^DE[0-9]{9}$"}}}` ).
 
     " validate a document
-    DATA(lo_result) = lo_schema->validate( `{"name":"ACME GmbH","vat_id":"DE12345"}` ).
+    lo_result = lo_schema->validate( `{"name":"ACME GmbH","vat_id":"DE12345"}` ).
 
     cl_abap_unit_assert=>assert_false( lo_result->is_valid( ) ).
-    DATA(lt_error) = lo_result->errors( ).
+    lt_error = lo_result->errors( ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_error ) ).
-    DATA(ls_error) = lt_error[ 1 ].
+    temp4 = sy-tabix.
+    READ TABLE lt_error INDEX 1 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_error = <temp3>.
     cl_abap_unit_assert=>assert_equals( exp = `/vat_id`
                                         act = ls_error-instance_location ).
     cl_abap_unit_assert=>assert_equals( exp = `/properties/vat_id/pattern`

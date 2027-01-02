@@ -22,7 +22,7 @@ CLASS zabaputil_cl_util_jsch_json DEFINITION
         null    TYPE string VALUE `null`,
       END OF c_kind.
 
-    TYPES ty_t_id TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES ty_t_id TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
 
     TYPES:
       "! One value of the text
@@ -42,7 +42,7 @@ CLASS zabaputil_cl_util_jsch_json DEFINITION
         "! The members or items, in their order
         t_child     TYPE ty_t_id,
       END OF ty_s_node.
-    TYPES ty_t_node TYPE STANDARD TABLE OF ty_s_node WITH EMPTY KEY.
+    TYPES ty_t_node TYPE STANDARD TABLE OF ty_s_node WITH DEFAULT KEY.
 
     TYPES:
       "! The members of all objects, by object and name
@@ -305,10 +305,14 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
     DATA lv_pos TYPE i.
     DATA lv_char TYPE string.
     DATA lv_off TYPE i.
+    DATA temp21 TYPE string.
+    DATA lv_val LIKE temp21.
+    DATA lv_len TYPE i.
 
     init( ).
-    DATA(lv_val) = CONV string( val ).
-    DATA(lv_len) = strlen( lv_val ).
+    temp21 = val.
+    lv_val = temp21.
+    lv_len = strlen( lv_val ).
     result = `"`.
     WHILE lv_pos < lv_len.
       lv_char = substring( val = lv_val off = lv_pos len = 1 ).
@@ -339,7 +343,7 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
   METHOD parse.
 
     init( ).
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->mv_json = json.
     result->mv_len = strlen( result->mv_json ).
     result->skip_space( ).
@@ -373,19 +377,30 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD add_node.
+    DATA temp22 TYPE zabaputil_cl_util_jsch_json=>ty_s_node.
 
     result = lines( mt_node ) + 1.
-    INSERT VALUE #( id          = result
-                    parent      = parent
-                    kind        = kind
-                    member_name = member_name
-                    position    = position ) INTO TABLE mt_node.
+    CLEAR temp22.
+    temp22-id = result.
+    temp22-parent = parent.
+    temp22-kind = kind.
+    temp22-member_name = member_name.
+    temp22-position = position.
+    INSERT temp22 INTO TABLE mt_node.
 
   ENDMETHOD.
 
   METHOD read_value.
 
     DATA lv_char TYPE string.
+        FIELD-SYMBOLS <temp23> LIKE LINE OF mt_node.
+        DATA temp24 LIKE sy-tabix.
+          FIELD-SYMBOLS <temp25> LIKE LINE OF mt_node.
+          DATA temp26 LIKE sy-tabix.
+          FIELD-SYMBOLS <temp27> LIKE LINE OF mt_node.
+          DATA temp28 LIKE sy-tabix.
+        FIELD-SYMBOLS <temp29> LIKE LINE OF mt_node.
+        DATA temp30 LIKE sy-tabix.
 
     " deeper than this is no document but an attack on the stack
     IF depth > 1000.
@@ -416,7 +431,13 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
                            kind        = c_kind-string
                            member_name = member_name
                            position    = position ).
-        mt_node[ result ]-value = read_string( ).
+        temp24 = sy-tabix.
+        READ TABLE mt_node INDEX result ASSIGNING <temp23>.
+        sy-tabix = temp24.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        <temp23>-value = read_string( ).
       WHEN `t` OR `f`.
         result = add_node( parent      = parent
                            kind        = c_kind-boolean
@@ -424,10 +445,22 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
                            position    = position ).
         IF lv_char = `t`.
           read_literal( `true` ).
-          mt_node[ result ]-value = `true`.
+          temp26 = sy-tabix.
+          READ TABLE mt_node INDEX result ASSIGNING <temp25>.
+          sy-tabix = temp26.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          <temp25>-value = `true`.
         ELSE.
           read_literal( `false` ).
-          mt_node[ result ]-value = `false`.
+          temp28 = sy-tabix.
+          READ TABLE mt_node INDEX result ASSIGNING <temp27>.
+          sy-tabix = temp28.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          <temp27>-value = `false`.
         ENDIF.
       WHEN `n`.
         result = add_node( parent      = parent
@@ -443,7 +476,13 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
                            kind        = c_kind-number
                            member_name = member_name
                            position    = position ).
-        mt_node[ result ]-value = read_number( ).
+        temp30 = sy-tabix.
+        READ TABLE mt_node INDEX result ASSIGNING <temp29>.
+        sy-tabix = temp30.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        <temp29>-value = read_number( ).
     ENDCASE.
 
   ENDMETHOD.
@@ -453,6 +492,11 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
     DATA lt_child TYPE ty_t_id.
     DATA lv_name TYPE string.
     DATA lv_child TYPE i.
+      DATA lv_name_pos LIKE mv_pos.
+      DATA temp31 TYPE zabaputil_cl_util_jsch_json=>ty_s_member.
+      DATA temp1 TYPE string.
+    FIELD-SYMBOLS <temp32> LIKE LINE OF mt_node.
+    DATA temp33 LIKE sy-tabix.
 
     " behind the {
     mv_pos = mv_pos + 1.
@@ -466,7 +510,7 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
       IF mv_pos >= mv_len OR substring( val = mv_json off = mv_pos len = 1 ) <> `"`.
         fail( `a member name is missing` ).
       ENDIF.
-      DATA(lv_name_pos) = mv_pos.
+      lv_name_pos = mv_pos.
       lv_name = read_string( ).
       skip_space( ).
       IF mv_pos >= mv_len OR substring( val = mv_json off = mv_pos len = 1 ) <> `:`.
@@ -478,9 +522,11 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
                              member_name = lv_name
                              position    = lines( lt_child )
                              depth       = depth + 1 ).
-      INSERT VALUE #( parent      = id
-                      member_name = lv_name
-                      id          = lv_child ) INTO TABLE mt_member.
+      CLEAR temp31.
+      temp31-parent = id.
+      temp31-member_name = lv_name.
+      temp31-id = lv_child.
+      INSERT temp31 INTO TABLE mt_member.
       IF sy-subrc <> 0.
         mv_pos = lv_name_pos.
         fail( |the member name { escape( lv_name ) } occurs twice| ).
@@ -490,7 +536,8 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
       IF mv_pos >= mv_len.
         fail( `the object is not closed` ).
       ENDIF.
-      CASE substring( val = mv_json off = mv_pos len = 1 ).
+      temp1 = substring( val = mv_json off = mv_pos len = 1 ).
+      CASE temp1.
         WHEN `,`.
           mv_pos = mv_pos + 1.
           skip_space( ).
@@ -501,7 +548,13 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
           fail( `a comma or } is missing` ).
       ENDCASE.
     ENDDO.
-    mt_node[ id ]-t_child = lt_child.
+    temp33 = sy-tabix.
+    READ TABLE mt_node INDEX id ASSIGNING <temp32>.
+    sy-tabix = temp33.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    <temp32>-t_child = lt_child.
 
   ENDMETHOD.
 
@@ -509,6 +562,9 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
 
     DATA lt_child TYPE ty_t_id.
     DATA lv_child TYPE i.
+      DATA temp1 TYPE string.
+    FIELD-SYMBOLS <temp34> LIKE LINE OF mt_node.
+    DATA temp35 LIKE sy-tabix.
 
     " behind the [
     mv_pos = mv_pos + 1.
@@ -527,7 +583,8 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
       IF mv_pos >= mv_len.
         fail( `the array is not closed` ).
       ENDIF.
-      CASE substring( val = mv_json off = mv_pos len = 1 ).
+      temp1 = substring( val = mv_json off = mv_pos len = 1 ).
+      CASE temp1.
         WHEN `,`.
           mv_pos = mv_pos + 1.
           skip_space( ).
@@ -538,7 +595,13 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
           fail( `a comma or ] is missing` ).
       ENDCASE.
     ENDDO.
-    mt_node[ id ]-t_child = lt_child.
+    temp35 = sy-tabix.
+    READ TABLE mt_node INDEX id ASSIGNING <temp34>.
+    sy-tabix = temp35.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    <temp34>-t_child = lt_child.
 
   ENDMETHOD.
 
@@ -548,6 +611,7 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
     DATA lv_from TYPE i.
     DATA lv_code TYPE i.
     DATA lv_low TYPE i.
+              DATA lv_back LIKE mv_pos.
 
     " behind the opening quote
     mv_pos = mv_pos + 1.
@@ -589,7 +653,7 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
             IF lv_code >= 55296 AND lv_code <= 56319
                 AND mv_pos + 6 <= mv_len
                 AND substring( val = mv_json off = mv_pos len = 2 ) = `\u`.
-              DATA(lv_back) = mv_pos.
+              lv_back = mv_pos.
               mv_pos = mv_pos + 2.
               lv_low = read_hex4( ).
               IF lv_low >= 56320 AND lv_low <= 57343.
@@ -635,7 +699,8 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
 
     DATA lv_char TYPE string.
 
-    DATA(lv_from) = mv_pos.
+    DATA lv_from LIKE mv_pos.
+    lv_from = mv_pos.
     IF substring( val = mv_json off = mv_pos len = 1 ) = `-`.
       mv_pos = mv_pos + 1.
     ENDIF.
@@ -691,7 +756,8 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
 
   METHOD read_literal.
 
-    DATA(lv_len) = strlen( val ).
+    DATA lv_len TYPE i.
+    lv_len = strlen( val ).
     IF mv_pos + lv_len > mv_len OR substring( val = mv_json off = mv_pos len = lv_len ) <> val.
       fail( |{ val } expected| ).
     ENDIF.
@@ -700,33 +766,61 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD kind.
+      FIELD-SYMBOLS <temp36> LIKE LINE OF mt_node.
+      DATA temp37 LIKE sy-tabix.
 
     IF id >= 1 AND id <= lines( mt_node ).
-      result = mt_node[ id ]-kind.
+      temp37 = sy-tabix.
+      READ TABLE mt_node INDEX id ASSIGNING <temp36>.
+      sy-tabix = temp37.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      result = <temp36>-kind.
     ENDIF.
 
   ENDMETHOD.
 
   METHOD value.
+      FIELD-SYMBOLS <temp38> LIKE LINE OF mt_node.
+      DATA temp39 LIKE sy-tabix.
 
     IF id >= 1 AND id <= lines( mt_node ).
-      result = mt_node[ id ]-value.
+      temp39 = sy-tabix.
+      READ TABLE mt_node INDEX id ASSIGNING <temp38>.
+      sy-tabix = temp39.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      result = <temp38>-value.
     ENDIF.
 
   ENDMETHOD.
 
   METHOD children.
+      FIELD-SYMBOLS <temp40> LIKE LINE OF mt_node.
+      DATA temp41 LIKE sy-tabix.
 
     IF id >= 1 AND id <= lines( mt_node ).
-      result = mt_node[ id ]-t_child.
+      temp41 = sy-tabix.
+      READ TABLE mt_node INDEX id ASSIGNING <temp40>.
+      sy-tabix = temp41.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      result = <temp40>-t_child.
     ENDIF.
 
   ENDMETHOD.
 
   METHOD member.
 
-    DATA(lv_name) = CONV string( member_name ).
-    ASSIGN mt_member[ parent = id member_name = lv_name ] TO FIELD-SYMBOL(<ls_member>).
+    DATA temp42 TYPE string.
+    DATA lv_name LIKE temp42.
+    FIELD-SYMBOLS <ls_member> TYPE zabaputil_cl_util_jsch_json=>ty_s_member.
+    temp42 = member_name.
+    lv_name = temp42.
+    READ TABLE mt_member WITH KEY parent = id member_name = lv_name ASSIGNING <ls_member>.
     IF sy-subrc = 0.
       result = <ls_member>-id.
     ENDIF.
@@ -737,11 +831,20 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
 
     DATA lv_id TYPE i.
     DATA lv_token TYPE string.
+      FIELD-SYMBOLS <ls_node> TYPE zabaputil_cl_util_jsch_json=>ty_s_node.
+      FIELD-SYMBOLS <temp43> LIKE LINE OF mt_node.
+      DATA temp44 LIKE sy-tabix.
 
     lv_id = id.
     WHILE lv_id > 1 AND lv_id <= lines( mt_node ).
-      ASSIGN mt_node[ lv_id ] TO FIELD-SYMBOL(<ls_node>).
-      IF mt_node[ <ls_node>-parent ]-kind = c_kind-array.
+      READ TABLE mt_node INDEX lv_id ASSIGNING <ls_node>.
+      temp44 = sy-tabix.
+      READ TABLE mt_node INDEX <ls_node>-parent ASSIGNING <temp43>.
+      sy-tabix = temp44.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      IF <temp43>-kind = c_kind-array.
         lv_token = |{ <ls_node>-position }|.
       ELSE.
         lv_token = replace( val = <ls_node>-member_name sub = `~` with = `~0` occ = 0 ).
@@ -759,7 +862,14 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
     DATA lv_token TYPE string.
     DATA lt_child TYPE ty_t_id.
 
-    DATA(lv_pointer) = CONV string( pointer ).
+    DATA temp45 TYPE string.
+    DATA lv_pointer LIKE temp45.
+            DATA temp46 TYPE i.
+            DATA lv_index TYPE i.
+              FIELD-SYMBOLS <temp47> LIKE LINE OF lt_child.
+              DATA temp48 LIKE sy-tabix.
+    temp45 = pointer.
+    lv_pointer = temp45.
     result = from.
     IF lv_pointer IS INITIAL.
       RETURN.
@@ -789,11 +899,18 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
             result = 0.
           ELSE.
             lt_child = children( result ).
-            DATA(lv_index) = CONV i( lv_token ) + 1.
+            temp46 = lv_token.
+            lv_index = temp46 + 1.
             IF lv_index > lines( lt_child ).
               result = 0.
             ELSE.
-              result = lt_child[ lv_index ].
+              temp48 = sy-tabix.
+              READ TABLE lt_child INDEX lv_index ASSIGNING <temp47>.
+              sy-tabix = temp48.
+              IF sy-subrc <> 0.
+                ASSERT 1 = 0.
+              ENDIF.
+              result = <temp47>.
             ENDIF.
           ENDIF.
         WHEN OTHERS.
@@ -809,24 +926,45 @@ CLASS zabaputil_cl_util_jsch_json IMPLEMENTATION.
   METHOD serialize.
 
     DATA lv_sep TYPE string.
+        DATA temp49 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+        DATA lv_child LIKE LINE OF temp49.
+          FIELD-SYMBOLS <temp50> LIKE LINE OF mt_node.
+          DATA temp51 LIKE sy-tabix.
+        DATA temp52 TYPE zabaputil_cl_util_jsch_json=>ty_t_id.
+        FIELD-SYMBOLS <temp53> LIKE LINE OF mt_node.
+        DATA temp54 LIKE sy-tabix.
 
     CASE kind( id ).
       WHEN c_kind-object.
         result = `{`.
-        LOOP AT children( id ) INTO DATA(lv_child).
-          result = result && lv_sep && escape( mt_node[ lv_child ]-member_name ) && `:` && serialize( lv_child ).
+        temp49 = children( id ).
+        LOOP AT temp49 INTO lv_child.
+          temp51 = sy-tabix.
+          READ TABLE mt_node INDEX lv_child ASSIGNING <temp50>.
+          sy-tabix = temp51.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          result = result && lv_sep && escape( <temp50>-member_name ) && `:` && serialize( lv_child ).
           lv_sep = `,`.
         ENDLOOP.
         result = result && `}`.
       WHEN c_kind-array.
         result = `[`.
-        LOOP AT children( id ) INTO lv_child.
+        temp52 = children( id ).
+        LOOP AT temp52 INTO lv_child.
           result = result && lv_sep && serialize( lv_child ).
           lv_sep = `,`.
         ENDLOOP.
         result = result && `]`.
       WHEN c_kind-string.
-        result = escape( mt_node[ id ]-value ).
+        temp54 = sy-tabix.
+        READ TABLE mt_node INDEX id ASSIGNING <temp53>.
+        sy-tabix = temp54.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        result = escape( <temp53>-value ).
       WHEN c_kind-null.
         result = `null`.
       WHEN OTHERS.

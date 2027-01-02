@@ -86,6 +86,13 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
   METHOD init.
 
     DATA lv_code TYPE i.
+    DATA temp1 TYPE string_table.
+    DATA temp2 LIKE temp1.
+    DATA lv_text LIKE LINE OF temp2.
+      DATA temp3 TYPE i.
+    DATA temp7 TYPE string_table.
+    DATA temp4 LIKE temp7.
+      DATA temp5 TYPE i.
 
     IF gv_space IS NOT INITIAL.
       RETURN.
@@ -96,9 +103,19 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
     " separators of Unicode, line and paragraph separator, BOM - as literal
     " characters, which PCRE, POSIX and JavaScript read alike
     gv_space = `\t\n\x0B\f\r `.
-    LOOP AT VALUE string_table( ( `160` ) ( `5760` ) ( `8232` ) ( `8233` ) ( `8239` ) ( `8287` )
-                                ( `12288` ) ( `65279` ) ) INTO DATA(lv_text).
-      gv_space = gv_space && zabaputil_cl_util_jsch_json=>char_by_code_point( CONV i( lv_text ) ).
+    CLEAR temp1.
+    INSERT `160` INTO TABLE temp1.
+    INSERT `5760` INTO TABLE temp1.
+    INSERT `8232` INTO TABLE temp1.
+    INSERT `8233` INTO TABLE temp1.
+    INSERT `8239` INTO TABLE temp1.
+    INSERT `8287` INTO TABLE temp1.
+    INSERT `12288` INTO TABLE temp1.
+    INSERT `65279` INTO TABLE temp1.
+    temp2 = temp1.
+    LOOP AT temp2 INTO lv_text.
+      temp3 = lv_text.
+      gv_space = gv_space && zabaputil_cl_util_jsch_json=>char_by_code_point( temp3 ).
     ENDLOOP.
     " U+2000 to U+200A
     lv_code = 8192.
@@ -114,9 +131,21 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
     " on the extended mode unless told otherwise - white space is ignored
     " there and # starts a comment
     gv_extended = ` #`.
-    LOOP AT VALUE string_table( ( `9` ) ( `10` ) ( `11` ) ( `12` ) ( `13` ) ( `133` )
-                                ( `8206` ) ( `8207` ) ( `8232` ) ( `8233` ) ) INTO lv_text.
-      gv_extended = gv_extended && zabaputil_cl_util_jsch_json=>char_by_code_point( CONV i( lv_text ) ).
+    CLEAR temp7.
+    INSERT `9` INTO TABLE temp7.
+    INSERT `10` INTO TABLE temp7.
+    INSERT `11` INTO TABLE temp7.
+    INSERT `12` INTO TABLE temp7.
+    INSERT `13` INTO TABLE temp7.
+    INSERT `133` INTO TABLE temp7.
+    INSERT `8206` INTO TABLE temp7.
+    INSERT `8207` INTO TABLE temp7.
+    INSERT `8232` INTO TABLE temp7.
+    INSERT `8233` INTO TABLE temp7.
+    temp4 = temp7.
+    LOOP AT temp4 INTO lv_text.
+      temp5 = lv_text.
+      gv_extended = gv_extended && zabaputil_cl_util_jsch_json=>char_by_code_point( temp5 ).
     ENDLOOP.
 
   ENDMETHOD.
@@ -124,13 +153,14 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
   METHOD hex_value.
 
     DATA lv_pos TYPE i.
+      DATA lv_digit TYPE i.
 
     IF val IS INITIAL.
       result = -1.
       RETURN.
     ENDIF.
     WHILE lv_pos < strlen( val ).
-      DATA(lv_digit) = find( val = c_hex sub = to_lower( substring( val = val off = lv_pos len = 1 ) ) ).
+      lv_digit = find( val = c_hex sub = to_lower( substring( val = val off = lv_pos len = 1 ) ) ).
       IF lv_digit < 0 OR result > 1114111.
         result = -1.
         RETURN.
@@ -142,17 +172,25 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD literal.
+      DATA temp6 TYPE string.
+      DATA temp7 TYPE string.
 
     IF in_class = abap_true.
-      result = COND #( WHEN val = `\` OR val = `]` OR val = `[` OR val = `^` OR val = `-`
-                       THEN `\` && val
-                       ELSE val ).
+      IF val = `\` OR val = `]` OR val = `[` OR val = `^` OR val = `-`.
+        temp6 = `\` && val.
+      ELSE.
+        temp6 = val.
+      ENDIF.
+      result = temp6.
     ELSE.
-      result = COND #( WHEN c_syntax CS val AND val IS NOT INITIAL
-                       THEN `\` && val
-                       WHEN gv_extended CS val AND val IS NOT INITIAL
-                       THEN `[` && val && `]`
-                       ELSE val ).
+      IF c_syntax CS val AND val IS NOT INITIAL.
+        temp7 = `\` && val.
+      ELSEIF gv_extended CS val AND val IS NOT INITIAL.
+        temp7 = `[` && val && `]`.
+      ELSE.
+        temp7 = val.
+      ENDIF.
+      result = temp7.
     ENDIF.
 
   ENDMETHOD.
@@ -166,11 +204,26 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
     DATA lv_code TYPE i.
     DATA lv_set TYPE abap_bool.
     DATA lv_behind_set TYPE abap_bool.
+    DATA temp8 TYPE string.
+    DATA lv_pattern LIKE temp8.
+    DATA lv_len TYPE i.
+    DATA lv_pos TYPE i.
+        DATA temp1 TYPE xsdboolean.
+            DATA temp9 TYPE string.
+            DATA temp10 TYPE string.
+            DATA temp11 TYPE string.
+            DATA temp12 TYPE string.
+            DATA temp13 TYPE string.
+            DATA temp14 TYPE string.
+            DATA temp15 TYPE string.
+            DATA temp16 TYPE i.
+          DATA temp17 TYPE string.
 
     init( ).
-    DATA(lv_pattern) = CONV string( pattern ).
-    DATA(lv_len) = strlen( lv_pattern ).
-    DATA(lv_pos) = 0.
+    temp8 = pattern.
+    lv_pattern = temp8.
+    lv_len = strlen( lv_pattern ).
+    lv_pos = 0.
 
     WHILE lv_pos < lv_len.
       lv_char = substring( val = lv_pattern off = lv_pos len = 1 ).
@@ -186,25 +239,61 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
         ENDIF.
         lv_next = substring( val = lv_pattern off = lv_pos len = 1 ).
         lv_pos = lv_pos + 1.
-        lv_set = xsdbool( lv_next CA c_sets ).
+        temp1 = boolc( lv_next CA c_sets ).
+        lv_set = temp1.
         CASE lv_next.
           WHEN `d`.
-            result = result && COND #( WHEN lv_in_class = abap_true THEN `0-9` ELSE `[0-9]` ).
+            IF lv_in_class = abap_true.
+              temp9 = `0-9`.
+            ELSE.
+              temp9 = `[0-9]`.
+            ENDIF.
+            result = result && temp9.
           WHEN `w`.
-            result = result && COND #( WHEN lv_in_class = abap_true THEN c_word ELSE `[` && c_word && `]` ).
+            IF lv_in_class = abap_true.
+              temp10 = c_word.
+            ELSE.
+              temp10 = `[` && c_word && `]`.
+            ENDIF.
+            result = result && temp10.
           WHEN `s`.
-            result = result && COND #( WHEN lv_in_class = abap_true THEN gv_space ELSE `[` && gv_space && `]` ).
+            IF lv_in_class = abap_true.
+              temp11 = gv_space.
+            ELSE.
+              temp11 = `[` && gv_space && `]`.
+            ENDIF.
+            result = result && temp11.
           WHEN `D`.
             " inside a bracket expression the complement has no explicit form;
             " \D and \W mean the same in PCRE there
-            result = result && COND #( WHEN lv_in_class = abap_true THEN `\D` ELSE `[^0-9]` ).
+            IF lv_in_class = abap_true.
+              temp12 = `\D`.
+            ELSE.
+              temp12 = `[^0-9]`.
+            ENDIF.
+            result = result && temp12.
           WHEN `W`.
-            result = result && COND #( WHEN lv_in_class = abap_true THEN `\W` ELSE `[^` && c_word && `]` ).
+            IF lv_in_class = abap_true.
+              temp13 = `\W`.
+            ELSE.
+              temp13 = `[^` && c_word && `]`.
+            ENDIF.
+            result = result && temp13.
           WHEN `S`.
-            result = result && COND #( WHEN lv_in_class = abap_true THEN `\S` ELSE `[^` && gv_space && `]` ).
+            IF lv_in_class = abap_true.
+              temp14 = `\S`.
+            ELSE.
+              temp14 = `[^` && gv_space && `]`.
+            ENDIF.
+            result = result && temp14.
           WHEN `b`.
             " in a bracket expression the backspace, else the word boundary
-            result = result && COND #( WHEN lv_in_class = abap_true THEN `\x08` ELSE `\b` ).
+            IF lv_in_class = abap_true.
+              temp15 = `\x08`.
+            ELSE.
+              temp15 = `\b`.
+            ENDIF.
+            result = result && temp15.
           WHEN `B`.
             result = result && `\B`.
           WHEN `t` OR `n` OR `r` OR `f`.
@@ -226,7 +315,12 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
                                           in_class = lv_in_class ) && `c`.
             ENDIF.
           WHEN `x`.
-            lv_code = COND #( WHEN lv_pos + 2 <= lv_len THEN hex_value( substring( val = lv_pattern off = lv_pos len = 2 ) ) ELSE -1 ).
+            IF lv_pos + 2 <= lv_len.
+              temp16 = hex_value( substring( val = lv_pattern off = lv_pos len = 2 ) ).
+            ELSE.
+              temp16 = -1.
+            ENDIF.
+            lv_code = temp16.
             IF lv_code >= 0.
               result = result && `\x` && to_lower( substring( val = lv_pattern off = lv_pos len = 2 ) ).
               lv_pos = lv_pos + 2.
@@ -325,7 +419,12 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
           " the end of the text - PCRE's $ also matches before a last line feed
           result = result && `\z`.
         WHEN OTHERS.
-          result = result && COND #( WHEN gv_extended CS lv_char THEN `[` && lv_char && `]` ELSE lv_char ).
+          IF gv_extended CS lv_char.
+            temp17 = `[` && lv_char && `]`.
+          ELSE.
+            temp17 = lv_char.
+          ENDIF.
+          result = result && temp17.
       ENDCASE.
     ENDWHILE.
 
@@ -339,11 +438,18 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
 
   METHOD search.
 
-    DATA(lv_pattern) = CONV string( pattern ).
-    ASSIGN gt_cache[ pattern = lv_pattern ] TO FIELD-SYMBOL(<ls_cache>).
+    DATA temp18 TYPE string.
+    DATA lv_pattern LIKE temp18.
+    FIELD-SYMBOLS <ls_cache> TYPE zabaputil_cl_util_jsch_regex=>ty_s_cache.
+      DATA temp19 TYPE zabaputil_cl_util_jsch_regex=>ty_s_cache.
+    temp18 = pattern.
+    lv_pattern = temp18.
+    READ TABLE gt_cache WITH KEY pattern = lv_pattern ASSIGNING <ls_cache>.
     IF sy-subrc <> 0.
-      INSERT VALUE #( pattern     = lv_pattern
-                      translation = translate( lv_pattern ) ) INTO TABLE gt_cache ASSIGNING <ls_cache>.
+      CLEAR temp19.
+      temp19-pattern = lv_pattern.
+      temp19-translation = translate( lv_pattern ).
+      INSERT temp19 INTO TABLE gt_cache ASSIGNING <ls_cache>.
     ENDIF.
 
     " the context class matches the whole text: anything before and after

@@ -54,14 +54,18 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD setup.
 
-    mo_test = z2ui5_cl_frontend_sim=>start_instance( NEW zabaputil_cl_util_jsch_editor( ) ).
+    DATA temp1 TYPE REF TO zabaputil_cl_util_jsch_editor.
+    CREATE OBJECT temp1 TYPE zabaputil_cl_util_jsch_editor.
+    mo_test = z2ui5_cl_frontend_sim=>start_instance( temp1 ).
 
   ENDMETHOD.
 
   METHOD app.
 
     " the instance of the last roundtrip - an older one is a dead copy
-    result = CAST #( mo_test->get_app_instance( ) ).
+    DATA temp2 TYPE REF TO zabaputil_cl_util_jsch_editor.
+    temp2 ?= mo_test->get_app_instance( ).
+    result = temp2.
 
   ENDMETHOD.
 
@@ -77,13 +81,18 @@ CLASS ltcl_editor IMPLEMENTATION.
 
     " the response is read as text: the table types of the simulator have no
     " form the 7.02 lint of this repository can read
-    DATA(lv_response) = mo_test->get_response_json( ).
-    DATA(lv_prefix) = |data:{ mime_type };base64,|.
+    DATA lv_response TYPE string.
+    DATA lv_prefix TYPE string.
+    DATA temp1 TYPE xsdboolean.
+    DATA lv_uri TYPE string.
+    lv_response = mo_test->get_response_json( ).
+    lv_prefix = |data:{ mime_type };base64,|.
 
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_response CS z2ui5_if_client=>cs_event-download_b64_file
-                                           AND lv_response CS lv_prefix
-                                           AND lv_response CS |"{ file_name }"| ) ).
-    DATA(lv_uri) = lv_prefix && substring_before( val = substring_after( val = lv_response
+    temp1 = boolc( lv_response CS z2ui5_if_client=>cs_event-download_b64_file
+AND lv_response CS lv_prefix
+AND lv_response CS |"{ file_name }"| ).
+    cl_abap_unit_assert=>assert_true( temp1 ).
+    lv_uri = lv_prefix && substring_before( val = substring_after( val = lv_response
                                                                          sub = lv_prefix )
                                                   sub = `"` ).
     result = zabaputil_cl_util_jsch_context=>conv_get_string_by_xstring(
@@ -93,33 +102,65 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD starts_with_the_example.
 
-    DATA(lo_app) = app( ).
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lo_app->t_error.
+    DATA temp4 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp5> LIKE LINE OF lo_app->t_error.
+    DATA temp6 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF lo_app->t_error.
+    DATA temp8 LIKE sy-tabix.
+    DATA temp2 TYPE xsdboolean.
+    DATA lv_view TYPE string.
+    DATA temp3 TYPE xsdboolean.
+    lo_app = app( ).
 
     " the quantity of the example is below the minimum
     cl_abap_unit_assert=>assert_equals( exp = `Warning`
                                         act = lo_app->status_type ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lo_app->t_error ) ).
+    temp4 = sy-tabix.
+    READ TABLE lo_app->t_error INDEX 1 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `minimum`
-                                        act = lo_app->t_error[ 1 ]-keyword ).
+                                        act = <temp3>-keyword ).
+    temp6 = sy-tabix.
+    READ TABLE lo_app->t_error INDEX 1 ASSIGNING <temp5>.
+    sy-tabix = temp6.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `/quantity`
-                                        act = lo_app->t_error[ 1 ]-instance_location ).
+                                        act = <temp5>-instance_location ).
+    temp8 = sy-tabix.
+    READ TABLE lo_app->t_error INDEX 1 ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `/properties/quantity/minimum`
-                                        act = lo_app->t_error[ 1 ]-keyword_location ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lo_app->status CS `1 validation findings` ) ).
-    DATA(lv_view) = mo_test->get_view( z2ui5_if_client=>cs_view-main ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_view CS `JSON Schema Editor`
-                                           AND lv_view CS `Validation findings` ) ).
+                                        act = <temp7>-keyword_location ).
+    temp2 = boolc( lo_app->status CS `1 validation findings` ).
+    cl_abap_unit_assert=>assert_true( temp2 ).
+    lv_view = mo_test->get_view( z2ui5_if_client=>cs_view-main ).
+    temp3 = boolc( lv_view CS `JSON Schema Editor`
+AND lv_view CS `Validation findings` ).
+    cl_abap_unit_assert=>assert_true( temp3 ).
 
   ENDMETHOD.
 
   METHOD validates_a_changed_document.
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
+    DATA temp4 TYPE xsdboolean.
 
     " the user types a quantity the schema allows
     mo_test->set_value( name  = `DOCUMENT`
                         value = `{"order":"4500004711","quantity":2}` )->click( `VALIDATE` ).
 
-    DATA(lo_app) = app( ).
+    lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `Success`
                                         act = lo_app->status_type ).
     cl_abap_unit_assert=>assert_equals( exp = `The instance matches the schema.`
@@ -132,15 +173,17 @@ CLASS ltcl_editor IMPLEMENTATION.
     lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lo_app->t_error ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lo_app->status CS `2 validation findings` ) ).
+    temp4 = boolc( lo_app->status CS `2 validation findings` ).
+    cl_abap_unit_assert=>assert_true( temp4 ).
 
   ENDMETHOD.
 
   METHOD uses_the_valid_example.
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
 
     mo_test->click( `DOCUMENT_VALID` ).
 
-    DATA(lo_app) = app( ).
+    lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `{"order":"4500004711","quantity":5}`
                                         act = lo_app->document ).
     cl_abap_unit_assert=>assert_equals( exp = `Success`
@@ -159,18 +202,27 @@ CLASS ltcl_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD loads_a_schema_file.
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
+    FIELD-SYMBOLS <temp9> LIKE LINE OF lo_app->t_error.
+    DATA temp10 LIKE sy-tabix.
 
     mo_test->set_value( name  = `UPLOAD`
                         value = data_url( `{"type":"array"}` ) ).
     mo_test->set_value( name  = `UPLOAD_NAME`
                         value = `list.schema.json` )->click( `SCHEMA_LOAD` ).
 
-    DATA(lo_app) = app( ).
+    lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `{"type":"array"}`
                                         act = lo_app->schema ).
     " the document of the example is an object
+    temp10 = sy-tabix.
+    READ TABLE lo_app->t_error INDEX 1 ASSIGNING <temp9>.
+    sy-tabix = temp10.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `type`
-                                        act = lo_app->t_error[ 1 ]-keyword ).
+                                        act = <temp9>-keyword ).
     " the uploader is empty for the next file
     cl_abap_unit_assert=>assert_initial( lo_app->upload ).
     cl_abap_unit_assert=>assert_initial( lo_app->upload_name ).
@@ -178,12 +230,13 @@ CLASS ltcl_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD loads_a_document_file.
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
 
     " UTF-8 beyond ASCII comes through
     mo_test->set_value( name  = `UPLOAD`
                         value = data_url( `{"order":"Bestellung für Köln","quantity":3}` ) )->click( `DOCUMENT_LOAD` ).
 
-    DATA(lo_app) = app( ).
+    lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `{"order":"Bestellung für Köln","quantity":3}`
                                         act = lo_app->document ).
     cl_abap_unit_assert=>assert_equals( exp = `Success`
@@ -195,14 +248,16 @@ CLASS ltcl_editor IMPLEMENTATION.
 
     " on the method itself: a roundtrip of the simulator does not carry a
     " model of this size under the transpiler
-    DATA(lo_app) = NEW zabaputil_cl_util_jsch_editor( ).
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_jsch_error.
+    CREATE OBJECT lo_app TYPE zabaputil_cl_util_jsch_editor.
     lo_app->upload = repeat( val = `A`
                              occ = zabaputil_cl_util_jsch_editor=>cv_upload_max + 1 ).
 
     TRY.
         lo_app->file_text( ).
         cl_abap_unit_assert=>fail( `a file above the limit was read` ).
-      CATCH zabaputil_cx_util_jsch_error INTO DATA(lx_error).
+      CATCH zabaputil_cx_util_jsch_error INTO lx_error.
         cl_abap_unit_assert=>assert_equals( exp = `Choose a file smaller than 10 MB.`
                                             act = lx_error->get_text( ) ).
     ENDTRY.
@@ -210,13 +265,14 @@ CLASS ltcl_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD refuses_an_empty_file.
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
 
     " an empty file is no JSON document: an error, and the uploader is
     " empty again
     mo_test->set_value( name  = `UPLOAD`
                         value = `data:application/json;base64,` )->click( `DOCUMENT_LOAD` ).
 
-    DATA(lo_app) = app( ).
+    lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `Error`
                                         act = lo_app->status_type ).
     cl_abap_unit_assert=>assert_initial( lo_app->upload ).
@@ -224,24 +280,28 @@ CLASS ltcl_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD refuses_bytes_that_are_no_text.
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
+    DATA temp5 TYPE xsdboolean.
 
     " 0xFF 0xFE 0xFD is no UTF-8
     mo_test->set_value( name  = `UPLOAD`
                         value = `data:application/octet-stream;base64,//79` )->click( `SCHEMA_LOAD` ).
 
-    DATA(lo_app) = app( ).
+    lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `Error`
                                         act = lo_app->status_type ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lo_app->schema CS `"$schema"` ) ).
+    temp5 = boolc( lo_app->schema CS `"$schema"` ).
+    cl_abap_unit_assert=>assert_true( temp5 ).
 
   ENDMETHOD.
 
   METHOD says_what_is_no_json.
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
 
     mo_test->set_value( name  = `DOCUMENT`
                         value = `[` )->click( `VALIDATE` ).
 
-    DATA(lo_app) = app( ).
+    lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `Error`
                                         act = lo_app->status_type ).
     cl_abap_unit_assert=>assert_not_initial( lo_app->status ).
@@ -272,18 +332,22 @@ CLASS ltcl_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD saves_nothing_it_cannot_read.
+    DATA lv_response TYPE string.
+    DATA temp6 TYPE xsdboolean.
 
     mo_test->set_value( name  = `DOCUMENT`
                         value = `{"order":` )->click( `DOCUMENT_SAVE` ).
 
-    DATA(lv_response) = mo_test->get_response_json( ).
-    cl_abap_unit_assert=>assert_false( xsdbool( lv_response CS z2ui5_if_client=>cs_event-download_b64_file ) ).
+    lv_response = mo_test->get_response_json( ).
+    temp6 = boolc( lv_response CS z2ui5_if_client=>cs_event-download_b64_file ).
+    cl_abap_unit_assert=>assert_false( temp6 ).
     cl_abap_unit_assert=>assert_equals( exp = `Error`
                                         act = app( )->status_type ).
 
   ENDMETHOD.
 
   METHOD example_again.
+    DATA lo_app TYPE REF TO zabaputil_cl_util_jsch_editor.
 
     mo_test->set_value( name  = `DOCUMENT`
                         value = `{}` ).
@@ -294,7 +358,7 @@ CLASS ltcl_editor IMPLEMENTATION.
 
     mo_test->click( `EXAMPLE` ).
 
-    DATA(lo_app) = app( ).
+    lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `{"order":"4500004711","quantity":0}`
                                         act = lo_app->document ).
     cl_abap_unit_assert=>assert_equals( exp = `Warning`

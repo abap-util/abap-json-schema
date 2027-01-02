@@ -127,7 +127,8 @@ CLASS ltcl_uri IMPLEMENTATION.
 
   METHOD parse.
 
-    DATA(ls_parts) = zabaputil_cl_util_jsch_uri=>parse( `https://example.com:8080/a/b.json?x=1#/c` ).
+    DATA ls_parts TYPE zabaputil_cl_util_jsch_uri=>ty_s_parts.
+    ls_parts = zabaputil_cl_util_jsch_uri=>parse( `https://example.com:8080/a/b.json?x=1#/c` ).
     cl_abap_unit_assert=>assert_equals( exp = `https`
                                         act = ls_parts-scheme ).
     cl_abap_unit_assert=>assert_equals( exp = `example.com:8080`

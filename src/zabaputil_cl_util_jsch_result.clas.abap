@@ -27,7 +27,7 @@ CLASS zabaputil_cl_util_jsch_result DEFINITION
         "! A text a person can read
         message                   TYPE string,
       END OF ty_s_error.
-    TYPES ty_t_error TYPE STANDARD TABLE OF ty_s_error WITH EMPTY KEY.
+    TYPES ty_t_error TYPE STANDARD TABLE OF ty_s_error WITH DEFAULT KEY.
 
     "! A result with the errors found - none means the document is valid.
     "! @parameter t_error | the errors, in the order they were found
@@ -71,7 +71,9 @@ CLASS zabaputil_cl_util_jsch_result IMPLEMENTATION.
 
   METHOD is_valid.
 
-    result = xsdbool( mt_error IS INITIAL ).
+    DATA temp1 TYPE xsdboolean.
+    temp1 = boolc( mt_error IS INITIAL ).
+    result = temp1.
 
   ENDMETHOD.
 
@@ -83,9 +85,18 @@ CLASS zabaputil_cl_util_jsch_result IMPLEMENTATION.
 
   METHOD messages.
 
-    LOOP AT mt_error INTO DATA(ls_error).
-      INSERT |{ COND #( WHEN ls_error-instance_location IS INITIAL THEN `/` ELSE ls_error-instance_location ) } | &&
-             |({ ls_error-keyword_location }): { ls_error-message }| INTO TABLE result.
+    DATA ls_error LIKE LINE OF mt_error.
+      DATA temp5 TYPE string.
+      DATA temp1 LIKE LINE OF result.
+    LOOP AT mt_error INTO ls_error.
+      IF ls_error-instance_location IS INITIAL.
+        temp5 = `/`.
+      ELSE.
+        temp5 = ls_error-instance_location.
+      ENDIF.
+      temp1 = |{ temp5 } | &&
+|({ ls_error-keyword_location }): { ls_error-message }|.
+      INSERT temp1 INTO TABLE result.
     ENDLOOP.
 
   ENDMETHOD.
