@@ -52,6 +52,8 @@ CLASS zabaputil_cl_util_jsch_regex DEFINITION
     CONSTANTS c_hex TYPE string VALUE `0123456789abcdef`.
     CONSTANTS c_syntax TYPE string VALUE `^$\.*+?()[]{}|/`.
     CONSTANTS c_word TYPE string VALUE `a-zA-Z0-9_`.
+    "! The escapes that stand for a set of characters
+    CONSTANTS c_sets TYPE string VALUE `dDwWsS`.
 
     CLASS-DATA gt_cache TYPE ty_t_cache.
     CLASS-DATA gv_space TYPE string.
@@ -162,6 +164,8 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
     DATA lv_in_class TYPE abap_bool.
     DATA lv_end TYPE i.
     DATA lv_code TYPE i.
+    DATA lv_set TYPE abap_bool.
+    DATA lv_behind_set TYPE abap_bool.
 
     init( ).
     DATA(lv_pattern) = CONV string( pattern ).
@@ -171,6 +175,8 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
     WHILE lv_pos < lv_len.
       lv_char = substring( val = lv_pattern off = lv_pos len = 1 ).
       lv_pos = lv_pos + 1.
+      lv_behind_set = lv_set.
+      lv_set = abap_false.
 
       IF lv_char = `\`.
         IF lv_pos >= lv_len.
@@ -180,6 +186,7 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
         ENDIF.
         lv_next = substring( val = lv_pattern off = lv_pos len = 1 ).
         lv_pos = lv_pos + 1.
+        lv_set = xsdbool( lv_next CA c_sets ).
         CASE lv_next.
           WHEN `d`.
             result = result && COND #( WHEN lv_in_class = abap_true THEN `0-9` ELSE `[0-9]` ).
@@ -278,6 +285,16 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
           WHEN `[`.
             " literal in ECMA-262; in PCRE [: would start a POSIX class
             result = result && `\[`.
+          WHEN `-`.
+            " next to \d, \w or \s no range but the hyphen itself - the
+            " class written out would make one: [\w-.] the range _ to .
+            IF ( lv_behind_set = abap_true AND substring( val = lv_pattern && `]` off = lv_pos len = 1 ) <> `]` )
+                OR ( lv_pos + 1 < lv_len AND substring( val = lv_pattern off = lv_pos len = 1 ) = `\`
+                     AND substring( val = lv_pattern off = lv_pos + 1 len = 1 ) CA c_sets ).
+              result = result && `\-`.
+            ELSE.
+              result = result && `-`.
+            ENDIF.
           WHEN OTHERS.
             result = result && lv_char.
         ENDCASE.
