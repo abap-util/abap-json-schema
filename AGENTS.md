@@ -79,6 +79,14 @@ where a class may name abap2UI5 (`z2ui5_*`). Everything outside `src/ui` is the 
   abap2UI5's default branch, and a check changes with it. The editor's unit tests run in the
   transpiled abap2UI5 of the same release (`npm run unit:ui`). To move to a newer abap2UI5,
   change the release and the commit together and run `npm test`.
+- **headless-frontend is pinned in `.github/headless-frontend.json`**: the commit of
+  abap2UI5/headless-frontend whose simulator (`z2ui5_cl_frontend_sim`) the editor's tests
+  drive it with. `npm run deps` fetches it into `.deps/headless-frontend` beside abap2UI5,
+  the abaplint configurations of `main` name the folder as a dependency, and
+  `npm run unit:ui` deploys its classes beside `src/` (its own tests are not run). It needs
+  abap2UI5 1.152.0 or later; to move on, change the commit and run `npm test`. In a system
+  it is installed beside abap2UI5 - without it the test include of the editor does not
+  compile.
 - **The validator is checked without abap2UI5** (`npm run lint:non_ui`,
   `.github/abaplint/non_ui.jsonc`): the source outside `src/ui`, with no abap2UI5 among the
   dependencies - a class of the validator that names the editor or `z2ui5_*` fails there.
@@ -89,14 +97,17 @@ where a class may name abap2UI5 (`z2ui5_*`). Everything outside `src/ui` is the 
 - **The view is checked with the abap2UI5 linter** (`npm run lint:ui`, `abap2ui5lint.jsonc`):
   against UI5 1.71, the oldest abap2UI5 runs on, rendered, and with the layout of the
   view-builder chains (`chain-house-layout`).
-- **The editor's tests** drive the app through `z2ui5_cl_ui5_test`, one roundtrip per step,
-  and read the instance of the last roundtrip (`app( )`). Three things that cost a run:
-  - assign `app( )` to a variable before a table expression on one of its attributes -
-    `app( )->t_error[ 1 ]` does not transpile;
-  - read what the app sent the browser from `response( )` as text - the downport writes the
-    table types of the harness (`actions( )`, `messages( )`) without their class, and the
-    7.02 lint fails;
-  - a model of several megabytes does not pass a roundtrip of the harness under the
+- **The editor's tests** drive the app through `z2ui5_cl_frontend_sim` of
+  abap2UI5/headless-frontend (`start_instance( )`, `set_value( )`, `click( )`), one roundtrip
+  per step, and read the instance of the last roundtrip (`get_app_instance( )`). The
+  simulator saves the app as a draft in the framework's draft table on every roundtrip, so
+  the test class is `RISK LEVEL DANGEROUS`. Three things that cost a run:
+  - assign `app( )`, the test's cast of `get_app_instance( )`, to a variable before a table
+    expression on one of its attributes - `app( )->t_error[ 1 ]` does not transpile;
+  - read what the app sent the browser from `get_response_json( )` as text - the 7.02 lint
+    reads the simulator as `main` ships it and does not find its table types
+    (`get_actions( )`, `get_messages( )`) in the downported test;
+  - a model of several megabytes does not pass a roundtrip of the simulator under the
     transpiler - the size limit of a file is tested on the method.
 - **Not a finding of the app**: the accessibility check of the abap2UI5 tools on the newest
   UI5 reports the button of `z2ui5:FileUploader` as not reachable with Tab. The uploader's
@@ -173,7 +184,7 @@ of the repository and is not listed there.
 ```bash
 npm ci
 npm run lint                  # Standard ABAP (v750)
-npm run deps                  # abap2UI5 at the commit of .github/abap2ui5.json, into .deps/
+npm run deps                  # abap2UI5 and headless-frontend at their pinned commits, into .deps/
 npm run lint:cloud            # ABAP Cloud
 npm run lint:non_ui           # the validator alone, without src/ui and without abap2UI5
 npm run lint:non_ui_702       # the same at 7.02 - on a copy, after the downport and non_ui
@@ -181,7 +192,7 @@ npm run lint:ui               # the view of the editor: UI5 1.71, rendered, chai
 npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
 npm run auto_transpile        # ABAP -> JS, the validator (src/ui is left out)
 npm run unit                  # the unit tests of the validator in Node.js
-npm run unit:ui               # the unit tests of the editor, in the transpiled abap2UI5
+npm run unit:ui               # the unit tests of the editor, in the transpiled abap2UI5, with the simulator
 npm test                      # all of the above
 npm run downport              # rewrites src/ to 7.02 syntax - never commit the result
 npm run non_ui                # removes src/ui, the editor - never commit the result

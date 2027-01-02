@@ -144,11 +144,14 @@ to what is needed. The validator - everything outside `src/ui` - needs nothing e
 
 The JSON Schema Editor is an abap2UI5 app in the package `src/ui` of this repository. It is the
 only part that needs something installed first:
-[abap2UI5](https://github.com/abap2UI5/abap2UI5). The validator never names the editor.
+[abap2UI5](https://github.com/abap2UI5/abap2UI5), which it runs on, and
+[headless-frontend](https://github.com/abap2UI5/headless-frontend), whose simulator
+`z2ui5_cl_frontend_sim` its unit tests drive it with - without it the test include of the
+editor does not compile. The validator never names the editor.
 
 | Branch | Holds | Needs |
 | --- | --- | --- |
-| `main` | The validator and the editor | abap2UI5 for the editor |
+| `main` | The validator and the editor | abap2UI5 for the editor, headless-frontend for its unit tests |
 | `702` | `main` downported to 7.02 | As `main` |
 | `main-non-ui` | The validator alone - `main` without `src/ui` | Nothing: abapGit installs it alone |
 | `702-non-ui` | The validator alone, downported - `702` without `src/ui` | Nothing: abapGit installs it alone |
@@ -160,8 +163,9 @@ from it on every push - install them, do not commit to them.
 
 - the validator alone: this repository, branch `main-non-ui` (`702-non-ui` on a release
   before 7.50);
-- the validator and the editor: [abap2UI5](https://github.com/abap2UI5/abap2UI5) first, then
-  this repository, branch `main` (`702` on a release before 7.50).
+- the validator and the editor: [abap2UI5](https://github.com/abap2UI5/abap2UI5) 1.152.0 or
+  later and [headless-frontend](https://github.com/abap2UI5/headless-frontend) first, then
+  this repository, branch `main` (the branches `702` of all three on a release before 7.50).
 
 **Start the editor** as any abap2UI5 app, with the class name in the address of the abap2UI5
 service: `?app_start=zabaputil_cl_util_jsch_editor`.
@@ -185,7 +189,8 @@ The demo above is the same app, built by the workflow `pages` from `web/`.
 - The validator once more without the editor and without abap2UI5, as the branches
   `main-non-ui` and `702-non-ui` hold it.
 - The editor: its view through the abap2UI5 linter against UI5 1.71, its unit tests in the
-  transpiled abap2UI5, and the built demo page in a browser.
+  transpiled abap2UI5 with the simulator of headless-frontend, and the built demo page in a
+  browser.
 - **The official [JSON Schema Test Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)**
   runs in a workflow on every pull request, at a pinned commit, through the transpiled classes.
   The report counts per dialect and per file what passed, failed and was skipped, and why each
@@ -240,6 +245,7 @@ JavaScript engine, not on PCRE (see above).
 | The JSON Schema specification | its own terms | The keywords are written from the specification; its text is not copied |
 | technical-api (the context class) | MIT | A trimmed, renamed copy, with its notice in `LICENSES-THIRD-PARTY.txt` |
 | abap2UI5 | MIT | What the editor in `src/ui` runs on; installed beside this repository, not copied |
+| headless-frontend | MIT | What the unit tests of the editor drive it with; installed beside this repository, not copied |
 | The bootstrap of the browser demo (`web/`) | MIT | Adapted from app-pdf-form-editor and abap2UI5/browser-demo, with its notice in `web/LICENSE` |
 
 ## Not in scope

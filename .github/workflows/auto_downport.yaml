@@ -27,7 +27,7 @@ jobs:
         node-version: '22'
 
     - run: npm ci
-    # abap2UI5 at the commit of .github/abap2ui5.json, for the editor in src/ui
+    # abap2UI5 and headless-frontend at their pinned commits, for the editor in src/ui and its tests
     - run: npm run deps
     - run: npm run downport
 
