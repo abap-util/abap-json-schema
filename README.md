@@ -106,7 +106,8 @@ JSON Schema writes `pattern` and `patternProperties` in ECMA-262 (JavaScript) sy
 PCRE from 7.55 on and on ABAP Cloud, and POSIX below. The context class of technical-api takes
 PCRE where it is there and POSIX otherwise. The pattern is therefore translated first: `\d`,
 `\w`, `\s` and `.` become the explicit classes ECMA-262 means (in PCRE `\s` and `.` mean other
-characters), `$` becomes the end of the text, `\uXXXX` and `\u{...}` become the character, a
+characters), `$` becomes the end of the text, `\uXXXX` and `\u{...}` become the character, a blank
+and `#` become `[ ]` and `[#]` (ABAP's PCRE skips white space and reads `#` as a comment), a
 pattern is searched for anywhere in the text, not matched as a whole. What has no equivalent is
 reported as an error of the schema, not silently matched differently.
 

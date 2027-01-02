@@ -9,6 +9,8 @@ CLASS ltcl_regex DEFINITION FINAL
     METHODS search_anywhere FOR TESTING.
     METHODS search_anchors FOR TESTING.
     METHODS search_classes FOR TESTING.
+    METHODS search_space_and_hash FOR TESTING.
+    METHODS search_hyphen_next_to_class FOR TESTING.
     METHODS search_invalid FOR TESTING.
 
     METHODS found
@@ -139,6 +141,44 @@ CLASS ltcl_regex IMPLEMENTATION.
                                              text    = `info@example.com` ) ).
     cl_abap_unit_assert=>assert_true( found( pattern = `^DE[0-9]{9}$`
                                              text    = `DE123456789` ) ).
+
+  ENDMETHOD.
+
+  METHOD search_space_and_hash.
+
+    " PCRE in its extended mode skips a blank and reads # as a comment
+    cl_abap_unit_assert=>assert_equals( exp = `^[A-Z]{2}[ ][0-9]{4}\z`
+                                        act = zabaputil_cl_util_jsch_regex=>translate( `^[A-Z]{2} [0-9]{4}$` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `[#][ ][#][ #]`
+                                        act = zabaputil_cl_util_jsch_regex=>translate( `#\u0020\#[ #]` ) ).
+    cl_abap_unit_assert=>assert_true( found( pattern = `^[A-Z]{2} [0-9]{4}$`
+                                             text    = `DE 1234` ) ).
+    cl_abap_unit_assert=>assert_false( found( pattern = `^[A-Z]{2} [0-9]{4}$`
+                                              text    = `DE1234` ) ).
+    cl_abap_unit_assert=>assert_true( found( pattern = `^(#[0-9]+)$`
+                                             text    = `#12` ) ).
+    cl_abap_unit_assert=>assert_false( found( pattern = `^#[0-9]+$`
+                                              text    = `abc` ) ).
+
+  ENDMETHOD.
+
+  METHOD search_hyphen_next_to_class.
+
+    cl_abap_unit_assert=>assert_equals( exp = `[a-zA-Z0-9_\-.]`
+                                        act = zabaputil_cl_util_jsch_regex=>translate( `[\w-\.]` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `[+\-0-9][a-c]`
+                                        act = zabaputil_cl_util_jsch_regex=>translate( `[+-\d][a-c]` ) ).
+    cl_abap_unit_assert=>assert_true( found( pattern = `^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`
+                                             text    = `first.last@example.com` ) ).
+    cl_abap_unit_assert=>assert_true( found( pattern = `^[\w-~]+$`
+                                             text    = `a-b` ) ).
+    cl_abap_unit_assert=>assert_false( found( pattern = `^[\w-~]+$`
+                                              text    = `a{b` ) ).
+    cl_abap_unit_assert=>assert_true( found( pattern = `^[+-\d]+$`
+                                             text    = `+49-30` ) ).
+    " a range before and a hyphen at the end stay what they are
+    cl_abap_unit_assert=>assert_true( found( pattern = `^[a-c\d-]+$`
+                                             text    = `b-7` ) ).
 
   ENDMETHOD.
 

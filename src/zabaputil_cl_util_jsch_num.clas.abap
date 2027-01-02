@@ -251,6 +251,12 @@ CLASS zabaputil_cl_util_jsch_num IMPLEMENTATION.
     IF lv_e < 0.
       RETURN.
     ENDIF.
+    " zeros help only against the factors 2 and 5 of the divisor - a divisor
+    " of n digits has fewer than 4n of each; more zeros change nothing, and
+    " 1e999999999 has a billion of them
+    IF lv_e > 4 * strlen( divisor-digits ).
+      lv_e = 4 * strlen( divisor-digits ).
+    ENDIF.
     result = remainder_is_zero( digits  = val-digits
                                 zeros   = lv_e
                                 divisor = divisor-digits ).
