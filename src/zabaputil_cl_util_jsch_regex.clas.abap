@@ -56,6 +56,7 @@ CLASS zabaputil_cl_util_jsch_regex DEFINITION
     CLASS-DATA gt_cache TYPE ty_t_cache.
     CLASS-DATA gv_space TYPE string.
     CLASS-DATA gv_line_end TYPE string.
+    CLASS-DATA gv_extended TYPE string.
 
     "! The characters of \s and of the line ends, once - see AGENTS.md
     CLASS-METHODS init.
@@ -107,6 +108,15 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
     gv_line_end = `\n\r` && zabaputil_cl_util_jsch_json=>char_by_code_point( 8232 )
                          && zabaputil_cl_util_jsch_json=>char_by_code_point( 8233 ).
 
+    " what PCRE skips outside a bracket expression: CREATE_PCRE of ABAP turns
+    " on the extended mode unless told otherwise - white space is ignored
+    " there and # starts a comment
+    gv_extended = ` #`.
+    LOOP AT VALUE string_table( ( `9` ) ( `10` ) ( `11` ) ( `12` ) ( `13` ) ( `133` )
+                                ( `8206` ) ( `8207` ) ( `8232` ) ( `8233` ) ) INTO lv_text.
+      gv_extended = gv_extended && zabaputil_cl_util_jsch_json=>char_by_code_point( CONV i( lv_text ) ).
+    ENDLOOP.
+
   ENDMETHOD.
 
   METHOD hex_value.
@@ -138,6 +148,8 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
     ELSE.
       result = COND #( WHEN c_syntax CS val AND val IS NOT INITIAL
                        THEN `\` && val
+                       WHEN gv_extended CS val AND val IS NOT INITIAL
+                       THEN `[` && val && `]`
                        ELSE val ).
     ENDIF.
 
@@ -296,7 +308,7 @@ CLASS zabaputil_cl_util_jsch_regex IMPLEMENTATION.
           " the end of the text - PCRE's $ also matches before a last line feed
           result = result && `\z`.
         WHEN OTHERS.
-          result = result && lv_char.
+          result = result && COND #( WHEN gv_extended CS lv_char THEN `[` && lv_char && `]` ELSE lv_char ).
       ENDCASE.
     ENDWHILE.
 
