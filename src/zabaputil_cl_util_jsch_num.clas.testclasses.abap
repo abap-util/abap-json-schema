@@ -169,6 +169,17 @@ CLASS ltcl_num IMPLEMENTATION.
                                             divisor = `123456789012345678901234567890123456789` ) ).
     cl_abap_unit_assert=>assert_false( mult( val     = `246913578024691357802469135780246913579`
                                              divisor = `123456789012345678901234567890123456789` ) ).
+    " a power of ten of any size is answered at once, not zero by zero
+    cl_abap_unit_assert=>assert_false( mult( val     = `1e999999999`
+                                             divisor = `7` ) ).
+    cl_abap_unit_assert=>assert_true( mult( val     = `7e999999999`
+                                            divisor = `1792` ) ).
+    cl_abap_unit_assert=>assert_false( mult( val     = `1e999999999`
+                                             divisor = `123456789012345678901234567890123456789` ) ).
+    cl_abap_unit_assert=>assert_true( mult( val     = `1e29`
+                                            divisor = `536870912` ) ).
+    cl_abap_unit_assert=>assert_false( mult( val     = `1e28`
+                                             divisor = `536870912` ) ).
     cl_abap_unit_assert=>assert_true( mult( val     = `1234567890123456789012345678901234567890e2`
                                             divisor = `123456789012345678901234567890123456789` ) ).
 
