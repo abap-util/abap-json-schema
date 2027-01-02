@@ -637,12 +637,16 @@ CLASS zabaputil_cl_util_jsch_val IMPLEMENTATION.
         " the name as a string of its own: a document of one value, the
         " errors placed at the member
         DATA(lo_keep) = mo_inst.
+        " the references being followed belong to the values of the document
+        DATA(lt_keep) = mt_active.
+        CLEAR mt_active.
         mo_inst = zabaputil_cl_util_jsch_json=>parse( zabaputil_cl_util_jsch_json=>escape( lv_name ) ).
         DATA(ls_name) = eval( VALUE #( doc  = at-doc
                                        node = lv_names
                                        inst = 1
                                        path = |{ at-path }/propertyNames| ) ).
         mo_inst = lo_keep.
+        mt_active = lt_keep.
         IF ls_name-valid = abap_false.
           eval-valid = abap_false.
           LOOP AT ls_name-t_error INTO DATA(ls_error).

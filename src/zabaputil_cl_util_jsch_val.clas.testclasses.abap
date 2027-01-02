@@ -353,6 +353,14 @@ CLASS ltcl_val IMPLEMENTATION.
                   json              = `{"abc":1,"defg":2}`
                   keyword_location  = `/propertyNames/maxLength`
                   instance_location = `/defg` ).
+    " a name checked with the schema the object itself is checked with: another
+    " value, no loop of references
+    assert_valid( schema = `{"$defs":{"a":{"maxLength":3,"propertyNames":{"$ref":"#/$defs/a"}}},"$ref":"#/$defs/a"}`
+                  json   = `{"abc":{"long name":1}}` ).
+    assert_error( schema            = `{"$defs":{"a":{"maxLength":3,"propertyNames":{"$ref":"#/$defs/a"}}},"$ref":"#/$defs/a"}`
+                  json              = `{"abcd":1}`
+                  keyword_location  = `/$ref/propertyNames/$ref/maxLength`
+                  instance_location = `/abcd` ).
 
   ENDMETHOD.
 
